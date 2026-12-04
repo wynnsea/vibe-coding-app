@@ -487,7 +487,16 @@ class _HostSettingsPageState extends ConsumerState<HostSettingsPage> {
                               : _testConnection,
                           style: FilledButton.styleFrom(
                             backgroundColor: AppColors.primary,
-                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            visualDensity: VisualDensity.standard,
+                            minimumSize: const Size(0, 50),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 14,
+                            ),
+                            textStyle: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
                             ),
@@ -515,9 +524,15 @@ class _HostSettingsPageState extends ConsumerState<HostSettingsPage> {
                                   .simulateDisconnect(),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppColors.diffDelText,
+                          visualDensity: VisualDensity.standard,
+                          minimumSize: const Size(0, 50),
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 12,
+                            horizontal: 18,
+                            vertical: 14,
+                          ),
+                          textStyle: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
                           ),
                           side: BorderSide(
                             color: AppColors.diffDelText.withValues(
@@ -1070,7 +1085,12 @@ class _AiGatewayCardState extends ConsumerState<_AiGatewayCard> {
               onPressed: _testing ? null : _saveAndTest,
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.primary,
-                padding: const EdgeInsets.symmetric(vertical: 12),
+                visualDensity: VisualDensity.standard,
+                minimumSize: const Size(0, 50),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 14,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
@@ -1206,6 +1226,12 @@ class _PersonaMemoryCardState extends ConsumerState<_PersonaMemoryCard> {
                   },
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.primary,
+                    visualDensity: VisualDensity.standard,
+                    minimumSize: const Size(0, 50),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 14,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),
@@ -1221,6 +1247,12 @@ class _PersonaMemoryCardState extends ConsumerState<_PersonaMemoryCard> {
                   _memoryController.text = ref.read(personaMemoryProvider);
                 },
                 style: OutlinedButton.styleFrom(
+                  visualDensity: VisualDensity.standard,
+                  minimumSize: const Size(0, 50),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 14,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
@@ -1235,8 +1267,8 @@ class _PersonaMemoryCardState extends ConsumerState<_PersonaMemoryCard> {
   }
 }
 
-/// Saved bridge hosts as pastel tiles (same look as the repo cards), with
-/// add / rename / delete actions.
+/// Saved bridge hosts as one grouped, full-width list: tap a row to switch,
+/// "Tambah" in the header to add, and each row's menu to rename or delete.
 class _HostProfileSelector extends StatelessWidget {
   const _HostProfileSelector({
     required this.profiles,
@@ -1254,80 +1286,216 @@ class _HostProfileSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final active = profiles.active;
     final canDelete = profiles.profiles.length > 1;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            const Expanded(child: _FieldLabel('Host Tersimpan')),
-            PopupMenuButton<String>(
-              tooltip: 'Opsi host "${active.name}"',
-              padding: EdgeInsets.zero,
-              color: AppColors.isDark(context)
-                  ? const Color(0xFF1E233E)
-                  : Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
-                side: BorderSide(color: AppColors.adaptiveBorder(context)),
-              ),
-              onSelected: (value) {
-                if (value == 'rename') onRename(active);
-                if (value == 'delete') onDelete(active);
-              },
-              itemBuilder: (_) => [
-                _menuItem(
-                  context,
-                  value: 'rename',
-                  icon: Icons.edit_rounded,
-                  label: 'Ganti nama',
-                ),
-                _menuItem(
-                  context,
-                  value: 'delete',
-                  icon: Icons.delete_outline_rounded,
-                  label: canDelete ? 'Hapus host' : 'Hapus (minimal 1 host)',
-                  destructive: true,
-                  enabled: canDelete,
-                ),
-              ],
-              child: Container(
-                width: 30,
-                height: 30,
-                margin: const EdgeInsets.only(bottom: 6),
-                decoration: BoxDecoration(
-                  color: AppColors.adaptiveChipBg(context),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.more_horiz_rounded,
-                  size: 18,
+            Expanded(
+              child: Text(
+                'Host Tersimpan',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
                   color: AppColors.adaptiveTextSecondary(context),
+                ),
+              ),
+            ),
+            BouncyTap(
+              onTap: onAdd,
+              semanticLabel: 'Tambah host',
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(8, 5, 12, 5),
+                decoration: BoxDecoration(
+                  color: AppColors.adaptiveChipSelectedBg(context),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.add_rounded, size: 16, color: AppColors.primary),
+                    SizedBox(width: 3),
+                    Text(
+                      'Tambah',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
           ],
         ),
-        LayoutBuilder(
-          builder: (context, constraints) => Wrap(
-            spacing: 8,
-            runSpacing: 8,
+        const SizedBox(height: 8),
+        Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: AppColors.adaptiveInputFill(context),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.adaptiveBorder(context)),
+          ),
+          child: Column(
             children: [
-              for (final p in profiles.profiles)
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: constraints.maxWidth),
-                  child: _HostTile(
-                    profile: p,
-                    isActive: p.id == profiles.activeId,
-                    onTap: () => onSelect(p.id),
+              for (var i = 0; i < profiles.profiles.length; i++) ...[
+                if (i > 0)
+                  Divider(
+                    height: 1,
+                    thickness: 1,
+                    indent: 60,
+                    color: AppColors.adaptiveBorder(context)
+                        .withValues(alpha: 0.5),
                   ),
+                _HostRow(
+                  profile: profiles.profiles[i],
+                  isActive: profiles.profiles[i].id == profiles.activeId,
+                  canDelete: canDelete,
+                  onTap: () => onSelect(profiles.profiles[i].id),
+                  onRename: () => onRename(profiles.profiles[i]),
+                  onDelete: () => onDelete(profiles.profiles[i]),
                 ),
-              _AddHostTile(onTap: onAdd),
+              ],
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+class _HostRow extends StatelessWidget {
+  const _HostRow({
+    required this.profile,
+    required this.isActive,
+    required this.canDelete,
+    required this.onTap,
+    required this.onRename,
+    required this.onDelete,
+  });
+
+  final BridgeHostProfile profile;
+  final bool isActive;
+  final bool canDelete;
+  final VoidCallback onTap;
+  final VoidCallback onRename;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: isActive
+          ? AppColors.adaptiveChipSelectedBg(context)
+          : Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: isActive ? null : AppColors.tintBlueBg,
+                  gradient: isActive ? AppColors.primaryGradient : null,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(
+                  Icons.dns_rounded,
+                  size: 18,
+                  color: isActive ? Colors.white : AppColors.tintBlueFg,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      profile.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.adaptiveTextPrimary(context),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      profile.endpointLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.monoStyle(
+                        fontSize: 11,
+                        color: AppColors.adaptiveTextSecondary(context),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (isActive)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: const Text(
+                    'Aktif',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ),
+              PopupMenuButton<String>(
+                tooltip: 'Opsi ${profile.name}',
+                icon: Icon(
+                  Icons.more_vert_rounded,
+                  size: 18,
+                  color: AppColors.adaptiveTextSecondary(context),
+                ),
+                color: AppColors.isDark(context)
+                    ? const Color(0xFF1E233E)
+                    : Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  side: BorderSide(color: AppColors.adaptiveBorder(context)),
+                ),
+                onSelected: (value) {
+                  if (value == 'rename') onRename();
+                  if (value == 'delete') onDelete();
+                },
+                itemBuilder: (_) => [
+                  _menuItem(
+                    context,
+                    value: 'rename',
+                    icon: Icons.edit_rounded,
+                    label: 'Ganti nama',
+                  ),
+                  _menuItem(
+                    context,
+                    value: 'delete',
+                    icon: Icons.delete_outline_rounded,
+                    label: canDelete ? 'Hapus host' : 'Hapus (minimal 1 host)',
+                    destructive: true,
+                    enabled: canDelete,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -1361,158 +1529,6 @@ class _HostProfileSelector extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _HostTile extends StatelessWidget {
-  const _HostTile({
-    required this.profile,
-    required this.isActive,
-    required this.onTap,
-  });
-
-  final BridgeHostProfile profile;
-  final bool isActive;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return BouncyTap(
-      onTap: onTap,
-      semanticLabel:
-          'Host ${profile.name}, ${profile.endpointLabel}${isActive ? ', aktif' : ''}',
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-        padding: const EdgeInsets.fromLTRB(8, 8, 14, 8),
-        decoration: BoxDecoration(
-          color: isActive
-              ? AppColors.adaptiveChipSelectedBg(context)
-              : AppColors.adaptiveChipBg(context),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isActive
-                ? AppColors.primary.withValues(alpha: 0.55)
-                : AppColors.adaptiveBorder(context),
-            width: isActive ? 1.4 : 1,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                color: isActive ? null : AppColors.tintBlueBg,
-                gradient: isActive ? AppColors.primaryGradient : null,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(
-                Icons.dns_rounded,
-                size: 17,
-                color: isActive ? Colors.white : AppColors.tintBlueFg,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Flexible(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          profile.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.adaptiveTextPrimary(context),
-                          ),
-                        ),
-                      ),
-                      if (isActive) ...[
-                        const SizedBox(width: 6),
-                        Container(
-                          width: 7,
-                          height: 7,
-                          decoration: const BoxDecoration(
-                            color: AppColors.primary,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 1),
-                  Text(
-                    profile.endpointLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTheme.monoStyle(
-                      fontSize: 10.5,
-                      color: AppColors.adaptiveTextSecondary(context),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _AddHostTile extends StatelessWidget {
-  const _AddHostTile({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return BouncyTap(
-      onTap: onTap,
-      semanticLabel: 'Tambah host',
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(8, 8, 14, 8),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.primary.withValues(alpha: 0.35)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 32,
-              height: 32,
-              decoration: const BoxDecoration(
-                gradient: AppColors.primaryGradient,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.add_rounded,
-                size: 18,
-                color: Colors.white,
-              ),
-            ),
-            const SizedBox(width: 10),
-            const Text(
-              'Tambah host',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: AppColors.primary,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

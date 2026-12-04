@@ -31,6 +31,7 @@ class PersistedChatSnapshot {
 abstract final class AppLocalStorage {
   static const String _kBridgeConfigKey = 'wynndiff_bridge_config_v1';
   static const String _kBridgeProfilesKey = 'wynndiff_bridge_profiles_v1';
+  static const String _kModelLimitsKey = 'wynndiff_model_limits_v1';
   static const String _kGatewayConfigKey = 'wynndiff_ai_gateway_config_v1';
   static const String _kChatSnapshotKey = 'wynndiff_chat_snapshot_v1';
   static const String _kTokenUsageKey = 'wynndiff_token_usage_v1';
@@ -128,6 +129,13 @@ abstract final class AppLocalStorage {
         'profiles': [for (final p in state.profiles) p.toJson()],
       }),
     );
+  }
+
+  /// Raw JSON of models temporarily disabled by rate limits.
+  static String? loadModelLimitsJson() => _prefs?.getString(_kModelLimitsKey);
+
+  static Future<void> saveModelLimitsJson(String json) async {
+    await _prefs?.setString(_kModelLimitsKey, json);
   }
 
   static AiGatewayConfig loadAiGatewayConfig({
@@ -282,6 +290,7 @@ abstract final class AppLocalStorage {
       'fileChips': m.fileChips,
       'isLiked': m.isLiked,
       'isError': m.isError,
+      if (m.errorKind != null) 'errorKind': m.errorKind,
       'findings': m.findings
           .map(
             (f) => {
@@ -327,6 +336,7 @@ abstract final class AppLocalStorage {
       isStreaming: false,
       isLiked: map['isLiked'] == true,
       isError: map['isError'] == true,
+      errorKind: map['errorKind']?.toString(),
     );
   }
 

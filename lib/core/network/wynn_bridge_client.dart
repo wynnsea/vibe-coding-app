@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../features/agent_chat/domain/entities/agent_error.dart';
 import '../../features/agent_chat/domain/entities/ai_gateway_entities.dart';
 import '../../features/agent_chat/domain/entities/chat_entities.dart';
 import '../../features/git_diff/domain/entities/diff_entities.dart';
@@ -750,7 +751,23 @@ class WynnBridgeClient {
 
         final evType = ev['type']?.toString() ?? '';
         if (evType == 'error') {
-          throw Exception(ev['message']?.toString() ?? 'Bridge error');
+          final resetMs = (ev['resetAt'] as num?)?.toInt();
+          final retrySecs = (ev['retryAfter'] as num?)?.toInt();
+          final providerCode = ev['providerCode']?.toString();
+          throw AgentGatewayException(
+            ev['message']?.toString() ?? 'Bridge error',
+            statusCode: (ev['code'] as num?)?.toInt(),
+            resetAt: resetMs == null || resetMs <= 0
+                ? null
+                : DateTime.fromMillisecondsSinceEpoch(resetMs),
+            retryAfter: retrySecs == null || retrySecs <= 0
+                ? null
+                : Duration(seconds: retrySecs),
+            providerCode: providerCode == null || providerCode.isEmpty
+                ? null
+                : providerCode,
+            modelId: ev['model']?.toString() ?? modelId,
+          );
         } else if (evType == 'log') {
           final tNow = DateTime.now();
           final tStr =

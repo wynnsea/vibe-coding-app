@@ -5,8 +5,23 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/storage/app_local_storage.dart';
+import '../../domain/entities/agent_error.dart';
 import '../../domain/entities/ai_gateway_entities.dart';
 import '../../domain/entities/chat_entities.dart';
+
+/// Parses a `Retry-After` header: delay in seconds or an HTTP date.
+Duration? parseRetryAfterHeader(String? value, {DateTime? now}) {
+  final v = value?.trim() ?? '';
+  if (v.isEmpty) return null;
+  final secs = int.tryParse(v);
+  if (secs != null) return secs > 0 ? Duration(seconds: secs) : null;
+  try {
+    final wait = HttpDate.parse(v).difference(now ?? DateTime.now());
+    return wait > Duration.zero ? wait : null;
+  } catch (_) {
+    return null;
+  }
+}
 
 /// Parsed result of a single SSE `data:` line from an OpenAI-compatible gateway.
 @immutable
@@ -68,17 +83,16 @@ SseDeltaResult parseOpenAiSseDataLine(String rawLine) {
       return const SseDeltaResult();
     }
 
-    final content = delta['content'] is String ? delta['content'] as String : '';
+    final content = delta['content'] is String
+        ? delta['content'] as String
+        : '';
     final reasoning = delta['reasoning'] is String
         ? delta['reasoning'] as String
         : (delta['reasoning_content'] is String
               ? delta['reasoning_content'] as String
               : '');
 
-    return SseDeltaResult(
-      contentDelta: content,
-      reasoningDelta: reasoning,
-    );
+    return SseDeltaResult(contentDelta: content, reasoningDelta: reasoning);
   } catch (_) {
     // Ignore malformed partial keepalive frames without crashing the stream.
     return const SseDeltaResult();
@@ -98,12 +112,9 @@ Map<String, Object?> buildOpenRouterPayload({
 }) {
   final modelId = resolveOpenRouterModelId(modelName);
   final modeInstruction = switch (mode) {
-    AgentMode.agent =>
-      'Mode aktif: Agent (berikan langkah & kode implementasi yang siap pakai).',
-    AgentMode.investigate =>
-      'Mode aktif: Investigate (fokus analisa, tracing, dan root-cause secara read-only).',
-    AgentMode.plan =>
-      'Mode aktif: Plan (susun rencana arsitektur dan langkah kerja terstruktur terlebih dahulu).',
+    AgentMode.agent => 'Mode aktif: Agent (berikan langkah & kode implementasi yang siap pakai).',
+    AgentMode.investigate => 'Mode aktif: Investigate (fokus analisa, tracing, dan root-cause secara read-only).',
+    AgentMode.plan => 'Mode aktif: Plan (susun rencana arsitektur dan langkah kerja terstruktur terlebih dahulu).',
   };
 
   final contextNote = attachedFiles.isEmpty
@@ -140,10 +151,7 @@ Map<String, Object?> buildOpenRouterPayload({
   if (messages.isEmpty ||
       messages.last['role'] != 'user' ||
       messages.last['content'] != prompt.trim()) {
-    messages.add({
-      'role': 'user',
-      'content': prompt.trim(),
-    });
+    messages.add({'role': 'user', 'content': prompt.trim()});
   }
 
   return <String, Object?>{
@@ -303,7 +311,15 @@ class OpenRouterAgentDatasource {
 
       if (response.statusCode < 200 || response.statusCode >= 300) {
         final errBody = await utf8.decodeStream(response);
-        throw Exception(_friendlyHttpError(response.statusCode, errBody));
+        throw gatewayExceptionFromBody(
+          response.statusCode,
+          errBody,
+          modelId: modelId,
+          resetHeader: response.headers.value('x-ratelimit-reset'),
+          retryAfter: parseRetryAfterHeader(
+            response.headers.value(HttpHeaders.retryAfterHeader),
+          ),
+        );
       }
 
       final buffer = StringBuffer();
@@ -315,7 +331,7 @@ class OpenRouterAgentDatasource {
       await for (final line in lines) {
         final parsed = parseOpenAiSseDataLine(line);
         if (parsed.errorMessage != null) {
-          throw Exception(parsed.errorMessage);
+          throw AgentGatewayException(parsed.errorMessage!, modelId: modelId);
         }
         if (parsed.isDone) break;
 

@@ -8,7 +8,42 @@ import '../../../../core/widgets/glass_surface.dart';
 import '../../../../core/widgets/motion_widgets.dart';
 import '../../../ai_avatar/presentation/widgets/wynn_chat_companion.dart';
 import '../../../git_diff/domain/entities/diff_entities.dart';
+import '../../domain/entities/agent_error.dart';
 import '../../domain/entities/chat_entities.dart';
+
+typedef _ErrorView = ({
+  String title,
+  String text,
+  String badge,
+  AgentErrorKind kind,
+});
+
+/// What an error bubble shows. Errors saved before error kinds existed only
+/// have the raw gateway text, so they are explained again here.
+_ErrorView _errorViewFor(ChatMessage m) {
+  final kind = agentErrorKindFromName(m.errorKind);
+  if (kind != null) {
+    return (
+      title: m.heading ?? 'Permintaan gagal diproses',
+      text: m.text,
+      badge: m.statusBadge ?? 'Gagal',
+      kind: kind,
+    );
+  }
+  final f = describeAgentError(m.text);
+  return (title: f.title, text: f.message, badge: f.badge, kind: f.kind);
+}
+
+bool _isLimitKind(AgentErrorKind k) =>
+    k == AgentErrorKind.dailyLimit ||
+    k == AgentErrorKind.rateLimit ||
+    k == AgentErrorKind.upstreamBusy;
+
+bool _isRetryableKind(AgentErrorKind k) =>
+    k == AgentErrorKind.network ||
+    k == AgentErrorKind.timeout ||
+    k == AgentErrorKind.server ||
+    k == AgentErrorKind.unknown;
 
 /// Converts a structured [ChatMessage] into complete readable plain text
 /// including heading, summary, numbered findings, sub-bullets, and files.
@@ -174,6 +209,12 @@ class InvestigationMessageBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final error = message.isError ? _errorViewFor(message) : null;
+    final isLimit = error != null && _isLimitKind(error.kind);
+    final canTapRetry = error != null && _isRetryableKind(error.kind);
+    final badgeBg = isLimit ? AppColors.tintAmberBg : AppColors.diffDelBg;
+    final badgeFg = isLimit ? AppColors.tintAmberFg : AppColors.diffDelText;
+
     return FadeSlideEntrance(
       duration: const Duration(milliseconds: 380),
       offset: const Offset(-16, 12),
@@ -199,194 +240,207 @@ class InvestigationMessageBubble extends StatelessWidget {
                         ),
                       ),
                     GlassCard(
-                padding: const EdgeInsets.all(15),
-                borderRadius: 24,
-                blur: false,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (message.statusBadge != null &&
-                        (message.isError || message.isStreaming)) ...[
-                      GestureDetector(
-                        onTap: message.isError ? onRetry : null,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: message.isError
-                                ? AppColors.diffDelBg
-                                : AppColors.tintBlueBg,
-                            borderRadius: BorderRadius.circular(10),
-                            border: message.isError
-                                ? Border.all(
-                                    color: AppColors.diffDelText.withValues(
-                                      alpha: 0.35,
-                                    ),
-                                  )
-                                : null,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (message.isError)
-                                const Padding(
-                                  padding: EdgeInsets.only(right: 5),
-                                  child: Icon(
-                                    Icons.error_outline_rounded,
-                                    size: 13,
-                                    color: AppColors.diffDelText,
-                                  ),
-                                )
-                              else
-                                const Padding(
-                                  padding: EdgeInsets.only(right: 6),
-                                  child: TypingWaveDots(
-                                    color: AppColors.tintBlueFg,
-                                  ),
-                                ),
-                              Flexible(
-                                child: Text(
-                                  message.isError
-                                      ? 'Gagal — ketuk untuk coba lagi'
-                                      : message.statusBadge!,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: message.isError
-                                        ? AppColors.diffDelText
-                                        : AppColors.tintBlueFg,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                    ],
-                    if (message.isError && message.heading != null) ...[
-                      Text(
-                        message.heading!,
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                    ],
-                    if (message.text.isNotEmpty)
-                      _RichAgentText(text: message.text),
-                    if (message.findings.isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      ...message.findings.map(
-                        (finding) => _FindingBlock(
-                          finding: finding,
-                          diffFilesByPath: diffFilesByPath,
-                          onFileTap: onFileTap,
-                        ),
-                      ),
-                    ],
-                    if (message.fileChips.isNotEmpty &&
-                        message.findings.isEmpty) ...[
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: message.fileChips.map((path) {
-                          final diff = diffFilesByPath[path];
-                          return CodeFileChip(
-                            filePath: path,
-                            additions: diff?.additions,
-                            deletions: diff?.deletions,
-                            compact: true,
-                            onTap: () => onFileTap(path),
-                          );
-                        }).toList(),
-                      ),
-                    ],
-                    if (!message.isError &&
-                        !message.isStreaming &&
-                        message.statusBadge != null) ...[
-                      const SizedBox(height: 8),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
+                      padding: const EdgeInsets.all(15),
+                      borderRadius: 24,
+                      blur: false,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(
-                            Icons.auto_awesome_rounded,
-                            size: 11,
-                            color: AppColors.adaptiveTextSecondary(context)
-                                .withValues(alpha: 0.78),
-                          ),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                              message.statusBadge!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.adaptiveTextSecondary(context)
-                                    .withValues(alpha: 0.82),
+                          if (error != null ||
+                              (message.statusBadge != null &&
+                                  message.isStreaming)) ...[
+                            GestureDetector(
+                              onTap: canTapRetry ? onRetry : null,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: error != null
+                                      ? badgeBg
+                                      : AppColors.tintBlueBg,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: error != null
+                                      ? Border.all(
+                                          color: badgeFg.withValues(
+                                            alpha: 0.35,
+                                          ),
+                                        )
+                                      : null,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (error != null)
+                                      Padding(
+                                        padding: const EdgeInsets.only(
+                                          right: 5,
+                                        ),
+                                        child: Icon(
+                                          isLimit
+                                              ? Icons.hourglass_top_rounded
+                                              : Icons.error_outline_rounded,
+                                          size: 13,
+                                          color: badgeFg,
+                                        ),
+                                      )
+                                    else
+                                      const Padding(
+                                        padding: EdgeInsets.only(right: 6),
+                                        child: TypingWaveDots(
+                                          color: AppColors.tintBlueFg,
+                                        ),
+                                      ),
+                                    Flexible(
+                                      child: Text(
+                                        error?.badge ?? message.statusBadge!,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: error != null
+                                              ? badgeFg
+                                              : AppColors.tintBlueFg,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
+                            const SizedBox(height: 8),
+                          ],
+                          if (error != null) ...[
+                            Text(
+                              error.title,
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                            const SizedBox(height: 4),
+                          ],
+                          if (error != null)
+                            Text(
+                              error.text,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                height: 1.45,
+                                color: AppColors.adaptiveTextSecondary(context),
+                              ),
+                            )
+                          else if (message.text.isNotEmpty)
+                            _RichAgentText(text: message.text),
+                          if (message.findings.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            ...message.findings.map(
+                              (finding) => _FindingBlock(
+                                finding: finding,
+                                diffFilesByPath: diffFilesByPath,
+                                onFileTap: onFileTap,
+                              ),
+                            ),
+                          ],
+                          if (message.fileChips.isNotEmpty &&
+                              message.findings.isEmpty) ...[
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: message.fileChips.map((path) {
+                                final diff = diffFilesByPath[path];
+                                return CodeFileChip(
+                                  filePath: path,
+                                  additions: diff?.additions,
+                                  deletions: diff?.deletions,
+                                  compact: true,
+                                  onTap: () => onFileTap(path),
+                                );
+                              }).toList(),
+                            ),
+                          ],
+                          if (!message.isError &&
+                              !message.isStreaming &&
+                              message.statusBadge != null) ...[
+                            const SizedBox(height: 8),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.auto_awesome_rounded,
+                                  size: 11,
+                                  color: AppColors.adaptiveTextSecondary(
+                                    context,
+                                  ).withValues(alpha: 0.78),
+                                ),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    message.statusBadge!,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.adaptiveTextSecondary(
+                                        context,
+                                      ).withValues(alpha: 0.82),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                         ],
                       ),
-                    ],
+                    ),
                   ],
                 ),
-              ),
+                // Subtle bottom utility row with >= 48px touch targets (T5.2)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Row(
+                    children: [
+                      _MiniActionIcon(
+                        icon: Icons.copy_rounded,
+                        tooltip: 'Salin isi',
+                        onTap: () {
+                          Clipboard.setData(
+                            ClipboardData(text: toPlainText(message)),
+                          );
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Isi pesan berhasil disalin'),
+                              duration: Duration(seconds: 1),
+                            ),
+                          );
+                        },
+                      ),
+                      _MiniActionIcon(
+                        icon: message.isLiked
+                            ? Icons.thumb_up_rounded
+                            : Icons.thumb_up_outlined,
+                        tooltip: 'Bermanfaat',
+                        color: message.isLiked ? AppColors.primary : null,
+                        onTap: onToggleLike,
+                      ),
+                      _MiniActionIcon(
+                        icon: Icons.difference_outlined,
+                        tooltip: 'Lihat diff',
+                        onTap: onOpenDiff,
+                      ),
+                      const Spacer(),
+                      _MiniActionIcon(
+                        icon: Icons.refresh_rounded,
+                        tooltip: 'Ulangi',
+                        onTap: onRetry,
+                      ),
                     ],
                   ),
-              // Subtle bottom utility row with >= 48px touch targets (T5.2)
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Row(
-                  children: [
-                    _MiniActionIcon(
-                      icon: Icons.copy_rounded,
-                      tooltip: 'Salin isi',
-                      onTap: () {
-                        Clipboard.setData(
-                          ClipboardData(text: toPlainText(message)),
-                        );
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Isi pesan berhasil disalin'),
-                            duration: Duration(seconds: 1),
-                          ),
-                        );
-                      },
-                    ),
-                    _MiniActionIcon(
-                      icon: message.isLiked
-                          ? Icons.thumb_up_rounded
-                          : Icons.thumb_up_outlined,
-                      tooltip: 'Bermanfaat',
-                      color: message.isLiked ? AppColors.primary : null,
-                      onTap: onToggleLike,
-                    ),
-                    _MiniActionIcon(
-                      icon: Icons.difference_outlined,
-                      tooltip: 'Lihat diff',
-                      onTap: onOpenDiff,
-                    ),
-                    const Spacer(),
-                    _MiniActionIcon(
-                      icon: Icons.refresh_rounded,
-                      tooltip: 'Ulangi',
-                      onTap: onRetry,
-                    ),
-                  ],
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ],
-    ),
+        ],
+      ),
     );
   }
 }
@@ -570,15 +624,18 @@ class _RichAgentText extends StatelessWidget {
         spans.add(
           TextSpan(
             text: ' ${token.substring(1, token.length - 1)} ',
-            style: AppTheme.monoStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: isDark ? AppColors.primaryLight : AppColors.primaryDark,
-            ).copyWith(
-              backgroundColor: isDark
-                  ? const Color(0xFF282E4E)
-                  : AppColors.surfaceSubtle,
-            ),
+            style:
+                AppTheme.monoStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: isDark
+                      ? AppColors.primaryLight
+                      : AppColors.primaryDark,
+                ).copyWith(
+                  backgroundColor: isDark
+                      ? const Color(0xFF282E4E)
+                      : AppColors.surfaceSubtle,
+                ),
           ),
         );
       }

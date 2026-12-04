@@ -9,13 +9,10 @@ import '../../../git_diff/presentation/providers/git_diff_provider.dart';
 import '../../../git_diff/presentation/widgets/git_diff_bottom_sheet.dart';
 import '../../../workspace/domain/entities/workspace_entities.dart';
 import '../../../workspace/presentation/providers/workspace_provider.dart';
+import '../../../agent_chat/domain/entities/agent_error.dart';
 
 class AvatarSpeechPayload {
-  const AvatarSpeechPayload({
-    required this.text,
-    this.onTap,
-    this.actionHint,
-  });
+  const AvatarSpeechPayload({required this.text, this.onTap, this.actionHint});
 
   final String text;
   final void Function(BuildContext context)? onTap;
@@ -63,6 +60,16 @@ AvatarSpeechPayload buildContextualSpeech(
     final errorMsgId = lastErrorIdx != -1
         ? chatState.messages[lastErrorIdx].id
         : null;
+    final modelBlock = ref.read(agentChatProvider.notifier).selectedModelBlock;
+    if (modelBlock != null) {
+      return AvatarSpeechPayload(
+        text: modelBlock.kind == AgentErrorKind.dailyLimit
+            ? 'Kuota model gratis hari ini udah habis. Balik lagi '
+                  '${formatResetPhrase(modelBlock.until)} ya.'
+            : 'Model ini lagi kena limit. Ganti model dulu, atau tunggu '
+                  'sebentar.',
+      );
+    }
     return AvatarSpeechPayload(
       text: 'Barusan ada yang gagal. Mau aku coba lagi?',
       actionHint: errorMsgId != null ? 'Ketuk untuk ulangi' : null,
@@ -90,9 +97,7 @@ AvatarSpeechPayload buildContextualSpeech(
   }
 
   final rng = random ?? math.Random();
-  return AvatarSpeechPayload(
-    text: _kIdleTips[rng.nextInt(_kIdleTips.length)],
-  );
+  return AvatarSpeechPayload(text: _kIdleTips[rng.nextInt(_kIdleTips.length)]);
 }
 
 /// Compact frosted glass speech bubble with a tail pointing toward Wynn.

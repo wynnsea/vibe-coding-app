@@ -235,9 +235,7 @@ class _InvestigationChatPageState extends ConsumerState<InvestigationChatPage> {
                       : Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(18),
-                    side: BorderSide(
-                      color: AppColors.adaptiveBorder(context),
-                    ),
+                    side: BorderSide(color: AppColors.adaptiveBorder(context)),
                   ),
                   onSelected: (value) {
                     switch (value) {
@@ -411,9 +409,14 @@ class _InvestigationChatPageState extends ConsumerState<InvestigationChatPage> {
                             .read(agentChatProvider.notifier)
                             .toggleLike(message.id),
                         onOpenDiff: () => showGitDiffBottomSheet(context),
-                        onRetry: () => ref
-                            .read(agentChatProvider.notifier)
-                            .retryMessage(message.id),
+                        onRetry: () {
+                          if (showModelLimitNoticeIfBlocked(context, ref)) {
+                            return;
+                          }
+                          ref
+                              .read(agentChatProvider.notifier)
+                              .retryMessage(message.id);
+                        },
                       );
                     },
                   ),
@@ -458,12 +461,7 @@ class _InvestigationChatPageState extends ConsumerState<InvestigationChatPage> {
           ),
           // Bottom Prompt Composer (full-bleed without bottom nav dock)
           Padding(
-            padding: EdgeInsets.fromLTRB(
-              16,
-              4,
-              16,
-              keyboardOpen ? 10 : 12,
-            ),
+            padding: EdgeInsets.fromLTRB(16, 4, 16, keyboardOpen ? 10 : 12),
             child: PromptComposerCard(
               hintText: 'Ask anything...',
               onSubmitted: (prompt) =>
@@ -478,9 +476,7 @@ class _InvestigationChatPageState extends ConsumerState<InvestigationChatPage> {
       return content;
     }
 
-    return Scaffold(
-      body: EtherealBackground(child: content),
-    );
+    return Scaffold(body: EtherealBackground(child: content));
   }
 }
 
@@ -521,10 +517,7 @@ class _EmptyChatState extends StatelessWidget {
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 4),
-            Text(
-              repoBranch,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
+            Text(repoBranch, style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 18),
             Wrap(
               spacing: 8,

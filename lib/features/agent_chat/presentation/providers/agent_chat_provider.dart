@@ -8,11 +8,13 @@ import '../../../git_diff/presentation/providers/git_diff_provider.dart';
 import '../../data/datasources/mock_agent_chat_datasource.dart';
 import '../../data/datasources/openrouter_agent_datasource.dart';
 import '../../data/repositories/agent_chat_repository_impl.dart';
+import '../../domain/entities/agent_error.dart';
 import '../../domain/entities/ai_gateway_entities.dart';
 import '../../domain/entities/chat_entities.dart';
 import '../../domain/repositories/agent_chat_repository.dart';
 import '../../domain/usecases/send_coding_prompt.dart';
 import 'ai_gateway_provider.dart';
+import 'model_limits_provider.dart';
 import 'token_usage_provider.dart';
 
 const Object _unset = Object();
@@ -325,7 +327,7 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
   }
 
   Future<void> retryMessage(String agentMessageId) async {
-    if (state.isStreaming) return;
+    if (state.isStreaming || selectedModelBlock != null) return;
     final currentMessages = state.messages;
     final idx = currentMessages.indexWhere((m) => m.id == agentMessageId);
     if (idx == -1) return;
@@ -359,6 +361,9 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
   }) async {
     final prompt = rawPrompt.trim();
     if (prompt.isEmpty || state.isStreaming) return;
+    // The composer explains this to the user before calling; this guard
+    // covers retries from other places (avatar bubble, retry button).
+    if (selectedModelBlock != null) return;
 
     await _activeSubscription?.cancel();
     _activeSubscription = null;
@@ -405,6 +410,7 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
       ref.read(agentChatRepositoryProvider),
     );
     final targetSessionId = state.activeSessionId;
+    final requestModelId = resolveOpenRouterModelId(state.selectedModel);
     final completer = Completer<void>();
 
     try {
@@ -447,13 +453,15 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
 
           if (chunk.tokenUsage != null) {
             final u = chunk.tokenUsage!;
-            ref.read(tokenUsageProvider.notifier).recordUsage(
-              model: u.model,
-              promptTokens: u.promptTokens,
-              completionTokens: u.completionTokens,
-              totalTokens: u.totalTokens,
-              source: u.source,
-            );
+            ref
+                .read(tokenUsageProvider.notifier)
+                .recordUsage(
+                  model: u.model,
+                  promptTokens: u.promptTokens,
+                  completionTokens: u.completionTokens,
+                  totalTokens: u.totalTokens,
+                  source: u.source,
+                );
           }
 
           if (!chunk.partialMessage.isStreaming) {
@@ -469,7 +477,7 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
           }
         },
         onError: (Object error, StackTrace _) {
-          _handleStreamError(error, targetSessionId);
+          _handleStreamError(error, targetSessionId, requestModelId);
           if (!completer.isCompleted) completer.complete();
         },
         onDone: () {
@@ -485,7 +493,7 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
 
       await completer.future;
     } catch (error) {
-      _handleStreamError(error, targetSessionId);
+      _handleStreamError(error, targetSessionId, requestModelId);
     } finally {
       _activeSubscription = null;
       if (state.isStreaming) {
@@ -494,8 +502,15 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
     }
   }
 
-  void _handleStreamError(Object error, String targetSessionId) {
-    final errMsg = error.toString().replaceFirst('Exception: ', '');
+  void _handleStreamError(
+    Object error,
+    String targetSessionId,
+    String modelId,
+  ) {
+    final rawError = error.toString().replaceFirst('Exception: ', '');
+    final failure = describeAgentError(error, modelId: modelId);
+    ref.read(modelLimitsProvider.notifier).recordFailure(failure, modelId);
+
     final now = DateTime.now();
     final timeStr =
         '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
@@ -507,11 +522,12 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
       final lastAgentIdx = msgs.lastIndexWhere((m) => !m.isUser);
       if (lastAgentIdx != -1 && msgs[lastAgentIdx].isStreaming) {
         msgs[lastAgentIdx] = msgs[lastAgentIdx].copyWith(
-          heading: 'Permintaan gagal diproses',
-          text: errMsg,
-          statusBadge: 'Gagal — ketuk untuk coba lagi',
+          heading: failure.title,
+          text: failure.message,
+          statusBadge: failure.badge,
           isStreaming: false,
           isError: true,
+          errorKind: failure.kind.name,
         );
       } else {
         msgs.add(
@@ -519,11 +535,12 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
             id: 'err-${now.millisecondsSinceEpoch}',
             isUser: false,
             timestampLabel: timeStr,
-            heading: 'Permintaan gagal diproses',
-            text: errMsg,
-            statusBadge: 'Gagal — ketuk untuk coba lagi',
+            heading: failure.title,
+            text: failure.message,
+            statusBadge: failure.badge,
             isStreaming: false,
             isError: true,
+            errorKind: failure.kind.name,
           ),
         );
       }
@@ -531,10 +548,11 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
         messages: msgs,
         logs: [
           ...session.logs,
+          // Keep the raw gateway error in the terminal log for debugging.
           ExecutionLogEntry(
             time: logTime,
-            command: 'ERR /prompt',
-            detail: errMsg,
+            command: 'ERR /prompt [$modelId]',
+            detail: rawError,
             isSuccess: false,
           ),
         ],
@@ -545,10 +563,15 @@ class AgentChatNotifier extends Notifier<AgentChatState> {
     state = state.copyWith(
       sessions: updatedSessions,
       isStreaming: false,
-      errorMessage: errMsg,
+      errorMessage: failure.message,
     );
     _persistState();
   }
+
+  /// The rate-limit block on the selected model, or null if it can be used.
+  ModelBlock? get selectedModelBlock => ref
+      .read(modelLimitsProvider)
+      .blockFor(resolveOpenRouterModelId(state.selectedModel));
 }
 
 final agentChatProvider = NotifierProvider<AgentChatNotifier, AgentChatState>(

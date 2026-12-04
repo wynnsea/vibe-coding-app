@@ -35,6 +35,7 @@ class ChatMessage {
     this.isStreaming = false,
     this.isLiked = false,
     this.isError = false,
+    this.errorKind,
   });
 
   final String id;
@@ -49,6 +50,9 @@ class ChatMessage {
   final bool isLiked;
   final bool isError;
 
+  /// [AgentErrorKind] name for error messages; null for older saved errors.
+  final String? errorKind;
+
   ChatMessage copyWith({
     String? text,
     String? heading,
@@ -58,6 +62,7 @@ class ChatMessage {
     bool? isStreaming,
     bool? isLiked,
     bool? isError,
+    String? errorKind,
   }) {
     return ChatMessage(
       id: id,
@@ -71,6 +76,7 @@ class ChatMessage {
       isStreaming: isStreaming ?? this.isStreaming,
       isLiked: isLiked ?? this.isLiked,
       isError: isError ?? this.isError,
+      errorKind: errorKind ?? this.errorKind,
     );
   }
 }
