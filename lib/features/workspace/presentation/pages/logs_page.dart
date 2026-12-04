@@ -69,7 +69,9 @@ class _LogsPageState extends ConsumerState<LogsPage> {
                       tooltip: 'Salin semua log',
                       onTap: () {
                         final dump = filtered
-                            .map((l) => '[${l.time}] ${l.command} — ${l.detail}')
+                            .map(
+                              (l) => '[${l.time}] ${l.command} — ${l.detail}',
+                            )
                             .join('\n');
                         Clipboard.setData(ClipboardData(text: dump));
                         ScaffoldMessenger.of(context).showSnackBar(
@@ -82,138 +84,143 @@ class _LogsPageState extends ConsumerState<LogsPage> {
                     ),
                 ],
               ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            children: [
-              ChoiceChip(
-                label: Text('Semua (${allLogs.length})'),
-                selected: _filter == _LogFilter.all,
-                selectedColor: AppColors.adaptiveChipSelectedBg(context),
-                onSelected: (_) => setState(() => _filter = _LogFilter.all),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                children: [
+                  ChoiceChip(
+                    label: Text('Semua (${allLogs.length})'),
+                    selected: _filter == _LogFilter.all,
+                    selectedColor: AppColors.adaptiveChipSelectedBg(context),
+                    onSelected: (_) => setState(() => _filter = _LogFilter.all),
+                  ),
+                  ChoiceChip(
+                    label: const Text('Sukses'),
+                    selected: _filter == _LogFilter.success,
+                    selectedColor: AppColors.tintGreenBg,
+                    onSelected: (_) =>
+                        setState(() => _filter = _LogFilter.success),
+                  ),
+                  ChoiceChip(
+                    label: const Text('Gagal'),
+                    selected: _filter == _LogFilter.failed,
+                    selectedColor: AppColors.diffDelBg,
+                    onSelected: (_) =>
+                        setState(() => _filter = _LogFilter.failed),
+                  ),
+                ],
               ),
-              ChoiceChip(
-                label: const Text('Sukses'),
-                selected: _filter == _LogFilter.success,
-                selectedColor: AppColors.tintGreenBg,
-                onSelected: (_) => setState(() => _filter = _LogFilter.success),
-              ),
-              ChoiceChip(
-                label: const Text('Gagal'),
-                selected: _filter == _LogFilter.failed,
-                selectedColor: AppColors.diffDelBg,
-                onSelected: (_) => setState(() => _filter = _LogFilter.failed),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          if (filtered.isEmpty)
-            GlassCard(
-              blur: false,
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
-              child: SizedBox(
-                width: double.infinity,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Container(
-                      width: 52,
-                      height: 52,
-                      decoration: BoxDecoration(
-                        color: AppColors.primarySoft,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: const Icon(
-                        Icons.terminal_rounded,
-                        size: 26,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Belum ada log eksekusi',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Kirim prompt ke Wynn untuk melihat aktivitas tool & server secara real-time.',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-            )
-          else
-            ...filtered.map(
-              (log) => Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: GlassCard(
+              const SizedBox(height: 14),
+              if (filtered.isEmpty)
+                GlassCard(
                   blur: false,
-                  padding: const EdgeInsets.all(13),
-                  borderRadius: 18,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(
-                        log.isSuccess
-                            ? Icons.check_circle_rounded
-                            : Icons.error_rounded,
-                        size: 18,
-                        color: log.isSuccess
-                            ? AppColors.tintGreenFg
-                            : AppColors.diffDelText,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 28,
+                  ),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Container(
+                          width: 52,
+                          height: 52,
+                          decoration: BoxDecoration(
+                            color: AppColors.primarySoft,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: const Icon(
+                            Icons.terminal_rounded,
+                            size: 26,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'Belum ada log eksekusi',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Kirim prompt ke Wynn untuk melihat aktivitas tool & server secara real-time.',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                ...filtered.map(
+                  (log) => Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: GlassCard(
+                      blur: false,
+                      padding: const EdgeInsets.all(13),
+                      borderRadius: 18,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            log.isSuccess
+                                ? Icons.check_circle_rounded
+                                : Icons.error_rounded,
+                            size: 18,
+                            color: log.isSuccess
+                                ? AppColors.tintGreenFg
+                                : AppColors.diffDelText,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Expanded(
-                                  child: Text(
-                                    log.command,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppTheme.monoStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.adaptiveTextPrimary(
-                                        context,
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        log.command,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTheme.monoStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.adaptiveTextPrimary(
+                                            context,
+                                          ),
+                                        ),
                                       ),
                                     ),
-                                  ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      log.time,
+                                      style: AppTheme.monoStyle(
+                                        fontSize: 10.5,
+                                        color: AppColors.textMuted,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  log.time,
-                                  style: AppTheme.monoStyle(
-                                    fontSize: 10.5,
-                                    color: AppColors.textMuted,
+                                if (log.detail.isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    log.detail,
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(fontSize: 11.8),
                                   ),
-                                ),
+                                ],
                               ],
                             ),
-                            if (log.detail.isNotEmpty) ...[
-                              const SizedBox(height: 4),
-                              Text(
-                                log.detail,
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(fontSize: 11.8),
-                              ),
-                            ],
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
-            ),
-        ],
-      ),
+            ],
+          ),
         ),
       ),
     );

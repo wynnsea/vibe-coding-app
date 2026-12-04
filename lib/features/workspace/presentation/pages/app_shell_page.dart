@@ -95,7 +95,9 @@ class _AppShellPageState extends ConsumerState<AppShellPage> {
                   child: IgnorePointer(
                     ignoring: hideBottomNav,
                     child: AnimatedSlide(
-                      offset: hideBottomNav ? const Offset(0, 1.2) : Offset.zero,
+                      offset: hideBottomNav
+                          ? const Offset(0, 1.2)
+                          : Offset.zero,
                       duration: disableAnimations
                           ? Duration.zero
                           : const Duration(milliseconds: 220),

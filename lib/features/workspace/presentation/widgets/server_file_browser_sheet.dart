@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,8 +8,11 @@ import '../../../../core/network/wynn_bridge_client.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/glass_surface.dart';
+import '../../../git_diff/presentation/providers/git_diff_provider.dart';
+import '../pages/server_file_editor_page.dart';
 
-/// Opens a live Server File Browser & Read-Only Code Viewer bottom sheet.
+/// Opens the server file manager: browse, view, create, edit, rename and
+/// delete files in the active repository on the bridge host.
 Future<void> showServerFileBrowserSheet(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
@@ -43,7 +48,8 @@ class _ServerFileBrowserSheetState
     final cfg = ref.read(bridgeConfigProvider);
     if (!cfg.isActive) {
       setState(() {
-        _error = 'Aktifkan Remote Bridge di tab Host untuk melihat file server.';
+        _error =
+            'Aktifkan Remote Bridge di tab Host untuk melihat file server.';
       });
       return;
     }
@@ -74,13 +80,17 @@ class _ServerFileBrowserSheetState
       await _loadDir(entry.path);
       return;
     }
+    await _openPath(entry.path);
+  }
+
+  Future<void> _openPath(String path) async {
     final cfg = ref.read(bridgeConfigProvider);
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final content = await WynnBridgeClient().readFile(cfg, entry.path);
+      final content = await WynnBridgeClient().readFile(cfg, path);
       if (!mounted) return;
       setState(() {
         _openedFile = content;
@@ -93,6 +103,213 @@ class _ServerFileBrowserSheetState
         _loading = false;
       });
     }
+  }
+
+  String _joinPath(String name) {
+    final clean = name.trim().replaceAll(RegExp(r'^/+'), '');
+    return _currentDir == '.' || _currentDir.isEmpty
+        ? clean
+        : '$_currentDir/$clean';
+  }
+
+  String _parentOf(String path) {
+    final idx = path.lastIndexOf('/');
+    return idx <= 0 ? '' : path.substring(0, idx + 1);
+  }
+
+  void _showMessage(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(text), duration: const Duration(seconds: 3)),
+    );
+  }
+
+  String _errorText(Object e) => e.toString().replaceFirst('Exception: ', '');
+
+  /// Runs a file-system change on the bridge, then reloads the folder and the
+  /// git diff so the Diff tab shows the change.
+  Future<bool> _mutate(
+    Future<void> Function(BridgeConfig cfg) action,
+    String successMessage,
+  ) async {
+    try {
+      await action(ref.read(bridgeConfigProvider));
+    } catch (e) {
+      _showMessage(_errorText(e));
+      return false;
+    }
+    unawaited(ref.read(gitDiffProvider.notifier).refresh());
+    _showMessage(successMessage);
+    return true;
+  }
+
+  Future<void> _createEntry({required bool isDir}) async {
+    final name = await _askName(
+      title: isDir ? 'Folder baru' : 'File baru',
+      hint: isDir ? 'nama_folder' : 'nama_file.dart (boleh sub/folder/file)',
+      confirmLabel: 'Buat',
+    );
+    if (name == null) return;
+    final path = _joinPath(name);
+    final ok = await _mutate(
+      (cfg) => isDir
+          ? WynnBridgeClient().createDirectory(cfg, path)
+          : WynnBridgeClient().writeFile(
+              cfg,
+              path: path,
+              content: '',
+              createOnly: true,
+            ),
+      isDir ? 'Folder dibuat: $path' : 'File dibuat: $path',
+    );
+    if (!ok) return;
+    await _loadDir(_currentDir);
+    if (!isDir) await _editFile(path, '');
+  }
+
+  Future<void> _renameEntry(ServerFileEntry entry) async {
+    final name = await _askName(
+      title: 'Ganti nama',
+      hint: 'nama baru',
+      initial: entry.name,
+      confirmLabel: 'Simpan',
+    );
+    if (name == null || name == entry.name) return;
+    final target = '${_parentOf(entry.path)}$name';
+    final ok = await _mutate(
+      (cfg) => WynnBridgeClient().renamePath(cfg, from: entry.path, to: target),
+      'Diganti nama jadi $target',
+    );
+    if (ok) await _loadDir(_currentDir);
+  }
+
+  Future<void> _deleteEntry(ServerFileEntry entry) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: Text(entry.isDir ? 'Hapus folder?' : 'Hapus file?'),
+        content: Text(
+          entry.isDir
+              ? '"${entry.path}" beserta SEMUA isinya akan dihapus dari server.'
+              : '"${entry.path}" akan dihapus dari server.',
+          style: const TextStyle(
+            fontSize: 13.5,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.diffDelText,
+            ),
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final ok = await _mutate(
+      (cfg) => WynnBridgeClient().deletePath(
+        cfg,
+        entry.path,
+        recursive: entry.isDir,
+      ),
+      'Dihapus: ${entry.path}',
+    );
+    if (ok) await _loadDir(_currentDir);
+  }
+
+  Future<void> _editFile(String path, String content) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) =>
+            ServerFileEditorPage(path: path, initialContent: content),
+      ),
+    );
+    if (!mounted) return;
+    await _openPath(path);
+  }
+
+  void _editOpenedFile() {
+    final file = _openedFile;
+    if (file == null) return;
+    if (file.truncated) {
+      _showMessage(
+        'File terlalu besar untuk diedit di HP (lebih dari 120 KB).',
+      );
+      return;
+    }
+    _editFile(file.path, file.content);
+  }
+
+  /// Asks for a file/folder name. Returns null when cancelled or invalid.
+  Future<String?> _askName({
+    required String title,
+    required String hint,
+    required String confirmLabel,
+    String initial = '',
+  }) async {
+    final controller = TextEditingController(text: initial);
+    final formKey = GlobalKey<FormState>();
+    String? validate(String? v) {
+      final value = v?.trim() ?? '';
+      if (value.isEmpty) return 'Nama wajib diisi';
+      if (value.startsWith('/')) return 'Gunakan path relatif';
+      final parts = value.split('/');
+      if (parts.any((p) => p == '..' || p == '.' || p.isEmpty)) {
+        return 'Path tidak valid';
+      }
+      if (parts.contains('.git')) return '.git tidak boleh diubah';
+      return null;
+    }
+
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogCtx) {
+        void submit() {
+          if (formKey.currentState?.validate() ?? false) {
+            Navigator.of(dialogCtx).pop(controller.text.trim());
+          }
+        }
+
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
+          title: Text(title),
+          content: Form(
+            key: formKey,
+            child: TextFormField(
+              controller: controller,
+              autofocus: true,
+              validator: validate,
+              autocorrect: false,
+              style: AppTheme.monoStyle(fontSize: 13),
+              onFieldSubmitted: (_) => submit(),
+              decoration: InputDecoration(
+                hintText: hint,
+                helperText: 'di ${_currentDir == '.' ? '/' : '$_currentDir/'}',
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(),
+              child: const Text('Batal'),
+            ),
+            FilledButton(onPressed: submit, child: Text(confirmLabel)),
+          ],
+        );
+      },
+    );
+    controller.dispose();
+    return result;
   }
 
   void _goUp() {
@@ -165,6 +382,53 @@ class _ServerFileBrowserSheetState
                         ],
                       ),
                     ),
+                    if (_openedFile != null)
+                      IconButton(
+                        tooltip: _openedFile!.truncated
+                            ? 'File terlalu besar untuk diedit'
+                            : 'Edit file',
+                        icon: Icon(
+                          Icons.edit_rounded,
+                          size: 19,
+                          color: _openedFile!.truncated
+                              ? AppColors.textMuted
+                              : AppColors.primary,
+                        ),
+                        onPressed: _editOpenedFile,
+                      ),
+                    if (_openedFile == null && _error == null)
+                      PopupMenuButton<bool>(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        tooltip: 'Buat baru',
+                        icon: const Icon(
+                          Icons.add_rounded,
+                          size: 22,
+                          color: AppColors.primary,
+                        ),
+                        onSelected: (isDir) => _createEntry(isDir: isDir),
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(
+                            value: false,
+                            child: ListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              leading: Icon(Icons.note_add_outlined),
+                              title: Text('File baru'),
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: true,
+                            child: ListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              leading: Icon(Icons.create_new_folder_outlined),
+                              title: Text('Folder baru'),
+                            ),
+                          ),
+                        ],
+                      ),
                     if (_openedFile != null)
                       IconButton(
                         tooltip: 'Salin isi file',
@@ -252,9 +516,11 @@ class _ServerFileBrowserSheetState
                                       fontWeight: item.isDir
                                           ? FontWeight.w700
                                           : FontWeight.w500,
-                                      color: Theme.of(
-                                        context,
-                                      ).textTheme.bodyMedium?.color ??
+                                      color:
+                                          Theme.of(context)
+                                              .textTheme
+                                              .bodyMedium
+                                              ?.color ??
                                           AppColors.textPrimary,
                                     ),
                                   ),
@@ -264,13 +530,45 @@ class _ServerFileBrowserSheetState
                                     _formatBytes(item.size),
                                     style: Theme.of(context).textTheme.bodySmall
                                         ?.copyWith(fontSize: 10.5),
-                                  )
-                                else
-                                  const Icon(
-                                    Icons.chevron_right_rounded,
-                                    size: 18,
-                                    color: AppColors.textMuted,
                                   ),
+                                SizedBox(
+                                  width: 32,
+                                  height: 28,
+                                  child: PopupMenuButton<String>(
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(18),
+                                    ),
+                                    tooltip: 'Opsi ${item.name}',
+                                    padding: EdgeInsets.zero,
+                                    icon: const Icon(
+                                      Icons.more_vert_rounded,
+                                      size: 18,
+                                      color: AppColors.textMuted,
+                                    ),
+                                    onSelected: (action) {
+                                      if (action == 'rename') {
+                                        _renameEntry(item);
+                                      } else if (action == 'delete') {
+                                        _deleteEntry(item);
+                                      }
+                                    },
+                                    itemBuilder: (_) => const [
+                                      PopupMenuItem(
+                                        value: 'rename',
+                                        child: Text('Ganti nama / pindah'),
+                                      ),
+                                      PopupMenuItem(
+                                        value: 'delete',
+                                        child: Text(
+                                          'Hapus',
+                                          style: TextStyle(
+                                            color: AppColors.diffDelText,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ],
                             ),
                           );
@@ -296,10 +594,7 @@ class _ServerFileBrowserSheetState
 }
 
 class _CodeContentView extends StatelessWidget {
-  const _CodeContentView({
-    required this.file,
-    required this.scrollController,
-  });
+  const _CodeContentView({required this.file, required this.scrollController});
 
   final ServerFileContent file;
   final ScrollController scrollController;

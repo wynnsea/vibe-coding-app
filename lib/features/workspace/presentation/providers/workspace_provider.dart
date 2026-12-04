@@ -37,6 +37,24 @@ class WorkspaceNotifier extends Notifier<WorkspaceOverview> {
         .update(hostAddress: address.trim(), hostPort: port);
   }
 
+  /// Points the host status at a different saved host profile. The previous
+  /// host's name, repo and stats no longer apply, so they are reset until the
+  /// next successful [reconnect].
+  void switchHost({required String address, required int port}) {
+    state = state.copyWith(
+      hostStatus: state.hostStatus.copyWith(
+        hostAddress: address.trim(),
+        hostPort: port,
+        hostName: address.trim(),
+        repoFullName: '-',
+        branch: '-',
+        connectionState: HostConnectionState.disconnected,
+        latencyMs: 0,
+      ),
+    );
+    ref.read(serverStatsProvider.notifier).clear();
+  }
+
   Future<int> reconnect() async {
     if (state.hostStatus.connectionState == HostConnectionState.connecting) {
       return state.hostStatus.latencyMs;
@@ -108,7 +126,9 @@ class WorkspaceNotifier extends Notifier<WorkspaceOverview> {
         hostAddress: state.hostStatus.hostAddress,
         hostPort: state.hostStatus.hostPort,
         connectionState: state.hostStatus.connectionState,
-        latencyMs: state.hostStatus.isConnected ? fresh.hostStatus.latencyMs : 0,
+        latencyMs: state.hostStatus.isConnected
+            ? fresh.hostStatus.latencyMs
+            : 0,
       ),
     );
   }
@@ -117,6 +137,8 @@ class WorkspaceNotifier extends Notifier<WorkspaceOverview> {
 class ServerStatsNotifier extends Notifier<SystemStats?> {
   @override
   SystemStats? build() => null;
+
+  void clear() => state = null;
 
   Future<void> refresh() async {
     final cfg = ref.read(bridgeConfigProvider);
@@ -129,10 +151,9 @@ class ServerStatsNotifier extends Notifier<SystemStats?> {
   }
 }
 
-final serverStatsProvider =
-    NotifierProvider<ServerStatsNotifier, SystemStats?>(
-      ServerStatsNotifier.new,
-    );
+final serverStatsProvider = NotifierProvider<ServerStatsNotifier, SystemStats?>(
+  ServerStatsNotifier.new,
+);
 
 final workspaceOverviewProvider =
     NotifierProvider<WorkspaceNotifier, WorkspaceOverview>(

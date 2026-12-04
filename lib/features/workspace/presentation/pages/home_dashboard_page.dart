@@ -21,10 +21,7 @@ import '../widgets/dashboard_cards.dart';
 /// User greeting header, Active Host Hero Card, 2x2 Quick Workspace grid,
 /// and Continue Coding recent sessions list.
 class HomeDashboardPage extends ConsumerWidget {
-  const HomeDashboardPage({
-    super.key,
-    required this.onNavigateTab,
-  });
+  const HomeDashboardPage({super.key, required this.onNavigateTab});
 
   final ValueChanged<int> onNavigateTab;
 
@@ -111,9 +108,7 @@ class HomeDashboardPage extends ConsumerWidget {
 
     Future<void> openAgentHub() async {
       final result = await Navigator.of(context).push<String>(
-        EtherealPageRoute<String>(
-          builder: (_) => const AgentHubPage(),
-        ),
+        EtherealPageRoute<String>(builder: (_) => const AgentHubPage()),
       );
       if (result == 'chat') {
         onNavigateTab(1);
@@ -133,203 +128,39 @@ class HomeDashboardPage extends ConsumerWidget {
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 118),
-        children: [
-          FadeSlideEntrance(
-            delay: Duration.zero,
-            offset: const Offset(0, 12),
-            child: Row(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFF473E73), Color(0xFF8358FF)],
-                    ),
-                    border: Border.all(color: Colors.white, width: 2),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.primary.withValues(alpha: 0.22),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  alignment: Alignment.center,
-                  child: const Text(
-                    'W',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 13.5,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        greeting,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          fontSize: 12,
-                        ),
-                      ),
-                      Text(
-                        status.userName,
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 16,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                GlassCircleButton(
-                  icon: Icons.terminal_rounded,
-                  tooltip: 'Log host',
-                  onTap: () => showTerminalLogsSheet(context),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 18),
-          FadeSlideEntrance(
-            delay: const Duration(milliseconds: 70),
-            child: HostHeroCard(
-              status: status,
-              changedFilesCount: diffState.snapshot.files.length,
-              systemStats: systemStats,
-              tokenBudgetProgress: tokenUsage.budgetProgress,
-              tokenUsageLabel:
-                  'AI Token: ${formatTokenCount(tokenUsage.todayTotalTokens)} / ${formatTokenCount(tokenUsage.dailyBudget)}',
-              onTap: openAgentHub,
-            ),
-          ),
-          const SizedBox(height: 22),
-          FadeSlideEntrance(
-            delay: const Duration(milliseconds: 140),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Quick Workspace',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: liveMetrics.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
-              childAspectRatio: 1.05,
-            ),
-            itemBuilder: (context, index) {
-              final metric = liveMetrics[index];
-              return FadeSlideEntrance(
-                delay: Duration(milliseconds: 180 + index * 55),
-                child: QuickMetricCard(
-                  metric: metric,
-                  onTap: () {
-                    switch (metric.actionKey) {
-                      case 'tokens':
-                        Navigator.of(context).push(
-                          EtherealPageRoute<void>(
-                            builder: (_) => const TokenUsagePage(),
-                          ),
-                        );
-                      case 'repos':
-                        onNavigateTab(4);
-                      case 'diff':
-                        if (diffState.snapshot.hasChanges) {
-                          showGitDiffBottomSheet(context);
-                        } else {
-                          onNavigateTab(2);
-                        }
-                      case 'sessions':
-                        showSessionListSheet(
-                          context,
-                          onSessionSelected: () => onNavigateTab(1),
-                        );
-                    }
-                  },
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 22),
-          FadeSlideEntrance(
-            delay: const Duration(milliseconds: 340),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Continue Coding',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Semantics(
-                  button: true,
-                  label: 'Lihat semua sesi',
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () => showSessionListSheet(
-                        context,
-                        onSessionSelected: () => onNavigateTab(1),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 12,
-                        ),
-                        child: Text(
-                          'See All',
-                          style: Theme.of(context).textTheme.labelMedium
-                              ?.copyWith(color: AppColors.textSecondary),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          if (savedSessions.isEmpty)
-            GlassCard(
-              blur: false,
-              onTap: () => onNavigateTab(1),
+          children: [
+            FadeSlideEntrance(
+              delay: Duration.zero,
+              offset: const Offset(0, 12),
               child: Row(
                 children: [
                   Container(
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      color: AppColors.primarySoft,
-                      borderRadius: BorderRadius.circular(14),
+                      shape: BoxShape.circle,
+                      gradient: const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFF473E73), Color(0xFF8358FF)],
+                      ),
+                      border: Border.all(color: Colors.white, width: 2),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.primary.withValues(alpha: 0.22),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
                     ),
-                    child: const Icon(
-                      Icons.forum_outlined,
-                      color: AppColors.primary,
-                      size: 20,
+                    alignment: Alignment.center,
+                    child: const Text(
+                      'W',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13.5,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -338,52 +169,220 @@ class HomeDashboardPage extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Belum ada sesi aktif',
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontSize: 14, fontWeight: FontWeight.w700),
+                          greeting,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(fontSize: 12),
                         ),
-                        const SizedBox(height: 2),
                         Text(
-                          'Ketuk di sini untuk mulai chat AI atau sambungkan Server Bridge di tab Host.',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            fontSize: 11.8,
-                          ),
+                          status.userName,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 16,
+                              ),
                         ),
                       ],
                     ),
                   ),
-                  const Icon(
-                    Icons.arrow_forward_rounded,
-                    size: 18,
-                    color: AppColors.textSecondary,
+                  GlassCircleButton(
+                    icon: Icons.terminal_rounded,
+                    tooltip: 'Log host',
+                    onTap: () => showTerminalLogsSheet(context),
                   ),
                 ],
               ),
-            )
-          else
-            ...List.generate(savedSessions.length, (i) {
-              final session = savedSessions[i];
-              return FadeSlideEntrance(
-                delay: Duration(milliseconds: 390 + i * 70),
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: SessionContinueCard(
-                    session: session,
+            ),
+            const SizedBox(height: 18),
+            FadeSlideEntrance(
+              delay: const Duration(milliseconds: 70),
+              child: HostHeroCard(
+                status: status,
+                changedFilesCount: diffState.snapshot.files.length,
+                systemStats: systemStats,
+                tokenBudgetProgress: tokenUsage.budgetProgress,
+                tokenUsageLabel:
+                    'AI Token: ${formatTokenCount(tokenUsage.todayTotalTokens)} / ${formatTokenCount(tokenUsage.dailyBudget)}',
+                onTap: openAgentHub,
+              ),
+            ),
+            const SizedBox(height: 22),
+            FadeSlideEntrance(
+              delay: const Duration(milliseconds: 140),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Quick Workspace',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: liveMetrics.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                childAspectRatio: 1.05,
+              ),
+              itemBuilder: (context, index) {
+                final metric = liveMetrics[index];
+                return FadeSlideEntrance(
+                  delay: Duration(milliseconds: 180 + index * 55),
+                  child: QuickMetricCard(
+                    metric: metric,
                     onTap: () {
-                      ref.read(agentChatProvider.notifier).openSessionById(
-                        session.id,
-                        fallbackTitle: session.title,
-                        fallbackRepo: session.repoFullName,
-                        fallbackBranch: session.branch,
-                        fallbackSummary: session.summary,
-                      );
-                      onNavigateTab(1);
+                      switch (metric.actionKey) {
+                        case 'tokens':
+                          Navigator.of(context).push(
+                            EtherealPageRoute<void>(
+                              builder: (_) => const TokenUsagePage(),
+                            ),
+                          );
+                        case 'repos':
+                          onNavigateTab(4);
+                        case 'diff':
+                          if (diffState.snapshot.hasChanges) {
+                            showGitDiffBottomSheet(context);
+                          } else {
+                            onNavigateTab(2);
+                          }
+                        case 'sessions':
+                          showSessionListSheet(
+                            context,
+                            onSessionSelected: () => onNavigateTab(1),
+                          );
+                      }
                     },
                   ),
+                );
+              },
+            ),
+            const SizedBox(height: 22),
+            FadeSlideEntrance(
+              delay: const Duration(milliseconds: 340),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Continue Coding',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Semantics(
+                    button: true,
+                    label: 'Lihat semua sesi',
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => showSessionListSheet(
+                          context,
+                          onSessionSelected: () => onNavigateTab(1),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 12,
+                          ),
+                          child: Text(
+                            'See All',
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(color: AppColors.textSecondary),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (savedSessions.isEmpty)
+              GlassCard(
+                blur: false,
+                onTap: () => onNavigateTab(1),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: AppColors.primarySoft,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Icon(
+                        Icons.forum_outlined,
+                        color: AppColors.primary,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Belum ada sesi aktif',
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Ketuk di sini untuk mulai chat AI atau sambungkan Server Bridge di tab Host.',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(fontSize: 11.8),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(
+                      Icons.arrow_forward_rounded,
+                      size: 18,
+                      color: AppColors.textSecondary,
+                    ),
+                  ],
                 ),
-              );
-            }),
-        ],
+              )
+            else
+              ...List.generate(savedSessions.length, (i) {
+                final session = savedSessions[i];
+                return FadeSlideEntrance(
+                  delay: Duration(milliseconds: 390 + i * 70),
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: SessionContinueCard(
+                      session: session,
+                      onTap: () {
+                        ref
+                            .read(agentChatProvider.notifier)
+                            .openSessionById(
+                              session.id,
+                              fallbackTitle: session.title,
+                              fallbackRepo: session.repoFullName,
+                              fallbackBranch: session.branch,
+                              fallbackSummary: session.summary,
+                            );
+                        onNavigateTab(1);
+                      },
+                    ),
+                  ),
+                );
+              }),
+          ],
         ),
       ),
     );

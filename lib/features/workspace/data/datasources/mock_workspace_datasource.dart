@@ -7,7 +7,9 @@ class MockWorkspaceDatasource {
     return WorkspaceOverview(
       hostStatus: HostStatus(
         userName: 'Wayan',
-        hostName: envHost.isNotEmpty ? 'Server Bridge ($envHost)' : 'AI Gateway Ready',
+        hostName: envHost.isNotEmpty
+            ? 'Server Bridge ($envHost)'
+            : 'AI Gateway Ready',
         hostAddress: envHost.isNotEmpty ? envHost : '100.85.100.80',
         hostPort: AppEnv.bridgePort,
         repoFullName: 'Belum terhubung ke repo',

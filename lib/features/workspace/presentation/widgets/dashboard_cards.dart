@@ -132,9 +132,10 @@ class HostHeroCard extends StatelessWidget {
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,
-                                      color: Theme.of(
-                                        context,
-                                      ).textTheme.bodyMedium?.color,
+                                      color: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.color,
                                     ),
                                   ),
                                 ),
@@ -144,9 +145,10 @@ class HostHeroCard extends StatelessWidget {
                                   style: TextStyle(
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w800,
-                                    color: Theme.of(
-                                      context,
-                                    ).textTheme.bodyMedium?.color,
+                                    color: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.color,
                                   ),
                                 ),
                               ],
@@ -276,11 +278,7 @@ class _TelemetryChip extends StatelessWidget {
 
 /// 2x2 Quick Metric card with bouncy tap micro-interaction and animated circular gauge.
 class QuickMetricCard extends StatelessWidget {
-  const QuickMetricCard({
-    super.key,
-    required this.metric,
-    required this.onTap,
-  });
+  const QuickMetricCard({super.key, required this.metric, required this.onTap});
 
   final QuickMetric metric;
   final VoidCallback onTap;
@@ -328,10 +326,7 @@ class QuickMetricCard extends StatelessWidget {
                 Container(
                   width: 38,
                   height: 38,
-                  decoration: BoxDecoration(
-                    color: bg,
-                    shape: BoxShape.circle,
-                  ),
+                  decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
                   child: Icon(icon, size: 19, color: fg),
                 ),
                 const Spacer(),
@@ -365,10 +360,11 @@ class QuickMetricCard extends StatelessWidget {
                         metric.subtitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w800,
-                        ),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                            ),
                       ),
                     ],
                   ),
@@ -572,9 +568,8 @@ class SessionContinueCard extends StatelessWidget {
                     '${session.branch} · ${session.changedFilesCount} diffs · ${session.updatedAtLabel}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      fontSize: 11.8,
-                    ),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(fontSize: 11.8),
                   ),
                   const SizedBox(height: 10),
                   TweenAnimationBuilder<double>(
@@ -703,15 +698,17 @@ class _FloatingBottomNavState extends State<FloatingBottomNav> {
                                       ]
                                     : [
                                         Colors.white.withValues(alpha: 0.92),
-                                        AppColors.primarySoft
-                                            .withValues(alpha: 0.65),
+                                        AppColors.primarySoft.withValues(
+                                          alpha: 0.65,
+                                        ),
                                         Colors.white.withValues(alpha: 0.78),
                                       ],
                               ),
                               border: Border.all(
                                 color: AppColors.isDark(context)
-                                    ? AppColors.primaryLight
-                                        .withValues(alpha: 0.55)
+                                    ? AppColors.primaryLight.withValues(
+                                        alpha: 0.55,
+                                      )
                                     : Colors.white.withValues(alpha: 0.95),
                                 width: 1.2,
                               ),

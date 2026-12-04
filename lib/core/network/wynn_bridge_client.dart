@@ -10,6 +10,9 @@ import '../../features/agent_chat/domain/entities/chat_entities.dart';
 import '../../features/git_diff/domain/entities/diff_entities.dart';
 import '../config/app_env.dart';
 import '../storage/app_local_storage.dart';
+import 'bridge_profiles.dart';
+
+export 'bridge_profiles.dart';
 
 /// Runtime configuration for connecting WynnDiff mobile to the standalone
 /// Go Bridge Server (`wynndiff_bridge`) running on the user's PC.
@@ -58,12 +61,13 @@ class BridgeConfig {
   }
 }
 
+/// The active host's config. Backed by [bridgeProfilesProvider]: [update]
+/// edits the active profile, and switching profiles rebuilds this provider, so
+/// every caller that reads [bridgeConfigProvider] follows the selected host.
 class BridgeConfigNotifier extends Notifier<BridgeConfig> {
   @override
   BridgeConfig build() {
-    return AppLocalStorage.loadBridgeConfig(
-      fallback: BridgeConfig.fromEnvironment(),
-    );
+    return ref.watch(bridgeProfilesProvider).activeConfig;
   }
 
   void update({
@@ -72,13 +76,14 @@ class BridgeConfigNotifier extends Notifier<BridgeConfig> {
     String? token,
     bool? enabled,
   }) {
-    state = state.copyWith(
-      hostAddress: hostAddress?.trim(),
-      hostPort: hostPort,
-      token: token?.trim(),
-      enabled: enabled,
-    );
-    unawaited(AppLocalStorage.saveBridgeConfig(state));
+    ref
+        .read(bridgeProfilesProvider.notifier)
+        .updateActive(
+          hostAddress: hostAddress?.trim(),
+          hostPort: hostPort,
+          token: token?.trim(),
+          enabled: enabled,
+        );
   }
 }
 
@@ -509,6 +514,75 @@ class WynnBridgeClient {
     } finally {
       client.close(force: true);
     }
+  }
+
+  /// POSTs [payload] as JSON to [path] and returns the decoded JSON response,
+  /// throwing the bridge's `error` message on any non-200 status.
+  Future<Map<String, dynamic>> _postJson(
+    BridgeConfig config,
+    String path,
+    Map<String, Object?> payload, {
+    Duration timeout = const Duration(seconds: 15),
+  }) async {
+    final client = _httpClientFactory()
+      ..connectionTimeout = const Duration(seconds: 8);
+    try {
+      final req = await client.postUrl(config.uri(path));
+      _applyAuth(req.headers, config);
+      req.headers.set(
+        HttpHeaders.contentTypeHeader,
+        'application/json; charset=utf-8',
+      );
+      req.add(utf8.encode(jsonEncode(payload)));
+      final resp = await req.close().timeout(timeout);
+      final body = await utf8.decodeStream(resp);
+      if (resp.statusCode != 200) {
+        throw Exception(_extractError(body, resp.statusCode));
+      }
+      final decoded = jsonDecode(body);
+      return decoded is Map<String, dynamic> ? decoded : const {};
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  /// Creates or overwrites a text file on the server. With [createOnly] the
+  /// bridge refuses to overwrite an existing file.
+  Future<void> writeFile(
+    BridgeConfig config, {
+    required String path,
+    required String content,
+    bool createOnly = false,
+  }) async {
+    await _postJson(config, '/files/write', {
+      'path': path,
+      'content': content,
+      'createOnly': createOnly,
+    }, timeout: const Duration(seconds: 30));
+  }
+
+  Future<void> createDirectory(BridgeConfig config, String path) async {
+    await _postJson(config, '/files/mkdir', {'path': path});
+  }
+
+  /// Deletes a file or folder. A non-empty folder needs [recursive].
+  Future<void> deletePath(
+    BridgeConfig config,
+    String path, {
+    bool recursive = false,
+  }) async {
+    await _postJson(config, '/files/delete', {
+      'path': path,
+      'recursive': recursive,
+    });
+  }
+
+  Future<void> renamePath(
+    BridgeConfig config, {
+    required String from,
+    required String to,
+  }) async {
+    await _postJson(config, '/files/rename', {'from': from, 'to': to});
   }
 
   Future<GitDiffSnapshot> fetchGitDiff(BridgeConfig config) async {

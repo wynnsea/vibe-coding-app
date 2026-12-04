@@ -237,7 +237,10 @@ class _ReposPageState extends ConsumerState<ReposPage> {
                             borderRadius: BorderRadius.circular(14),
                           ),
                         ),
-                        icon: const Icon(Icons.settings_ethernet_rounded, size: 18),
+                        icon: const Icon(
+                          Icons.settings_ethernet_rounded,
+                          size: 18,
+                        ),
                         label: const Text('Buka Pengaturan Host'),
                       ),
                     ),
@@ -275,9 +278,8 @@ class _ReposPageState extends ConsumerState<ReposPage> {
                     children: [
                       Text(
                         'Gagal memuat daftar repo',
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          color: AppColors.diffDelText,
-                        ),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(color: AppColors.diffDelText),
                       ),
                       const SizedBox(height: 4),
                       Text(
@@ -372,7 +374,9 @@ class _ReposPageState extends ConsumerState<ReposPage> {
                                           ),
                                           decoration: BoxDecoration(
                                             color: AppColors.tintGreenBg,
-                                            borderRadius: BorderRadius.circular(99),
+                                            borderRadius: BorderRadius.circular(
+                                              99,
+                                            ),
                                           ),
                                           child: const Text(
                                             'AKTIF',
@@ -393,7 +397,9 @@ class _ReposPageState extends ConsumerState<ReposPage> {
                                           ),
                                           decoration: BoxDecoration(
                                             color: AppColors.tintAmberBg,
-                                            borderRadius: BorderRadius.circular(99),
+                                            borderRadius: BorderRadius.circular(
+                                              99,
+                                            ),
                                           ),
                                           child: Text(
                                             '${repo.dirtyCount} ubah',
@@ -473,7 +479,9 @@ class _ReposPageState extends ConsumerState<ReposPage> {
                               const SizedBox(
                                 width: 18,
                                 height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               )
                             else
                               Icon(

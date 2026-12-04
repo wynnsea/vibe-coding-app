@@ -37,14 +37,9 @@ class _HostSettingsPageState extends ConsumerState<HostSettingsPage> {
   @override
   void initState() {
     super.initState();
-    final status = ref.read(workspaceOverviewProvider).hostStatus;
     final bridgeCfg = ref.read(bridgeConfigProvider);
-    _addressController = TextEditingController(
-      text: bridgeCfg.enabled ? bridgeCfg.hostAddress : status.hostAddress,
-    );
-    _portController = TextEditingController(
-      text: '${bridgeCfg.enabled ? bridgeCfg.hostPort : status.hostPort}',
-    );
+    _addressController = TextEditingController(text: bridgeCfg.hostAddress);
+    _portController = TextEditingController(text: '${bridgeCfg.hostPort}');
     _bridgeTokenController = TextEditingController(text: bridgeCfg.token);
   }
 
@@ -73,6 +68,144 @@ class _HostSettingsPageState extends ConsumerState<HostSettingsPage> {
       return 'Port harus 1–65535';
     }
     return null;
+  }
+
+  /// Saves the address/port fields into the active profile if they are valid,
+  /// so unsaved edits are not lost when switching to another host.
+  void _saveFieldsToActiveProfile() {
+    final address = _addressController.text.trim();
+    final port = int.tryParse(_portController.text.trim());
+    if (_validateAddress(address) != null || _validatePort('$port') != null) {
+      return;
+    }
+    ref
+        .read(bridgeConfigProvider.notifier)
+        .update(
+          hostAddress: address,
+          hostPort: port,
+          token: _bridgeTokenController.text.trim(),
+        );
+  }
+
+  void _loadFieldsFromActiveProfile() {
+    final cfg = ref.read(bridgeConfigProvider);
+    _addressController.text = cfg.hostAddress;
+    _portController.text = '${cfg.hostPort}';
+    _bridgeTokenController.text = cfg.token;
+    _formKey.currentState?.validate();
+  }
+
+  Future<void> _switchProfile(String id) async {
+    if (id == ref.read(bridgeProfilesProvider).activeId) return;
+    _saveFieldsToActiveProfile();
+    if (!ref.read(bridgeProfilesProvider.notifier).select(id)) return;
+    _loadFieldsFromActiveProfile();
+    final cfg = ref.read(bridgeConfigProvider);
+    ref
+        .read(workspaceOverviewProvider.notifier)
+        .switchHost(address: cfg.hostAddress, port: cfg.hostPort);
+    if (cfg.enabled) {
+      await _testConnection();
+    }
+  }
+
+  Future<void> _addProfile() async {
+    final result = await showDialog<_NewHostResult>(
+      context: context,
+      builder: (_) => _AddHostDialog(
+        validateAddress: _validateAddress,
+        validatePort: _validatePort,
+      ),
+    );
+    if (result == null || !mounted) return;
+    _saveFieldsToActiveProfile();
+    ref
+        .read(bridgeProfilesProvider.notifier)
+        .add(
+          name: result.name,
+          hostAddress: result.address,
+          hostPort: result.port,
+          token: result.token,
+        );
+    _loadFieldsFromActiveProfile();
+    final cfg = ref.read(bridgeConfigProvider);
+    ref
+        .read(workspaceOverviewProvider.notifier)
+        .switchHost(address: cfg.hostAddress, port: cfg.hostPort);
+    if (cfg.enabled) {
+      await _testConnection();
+    }
+  }
+
+  Future<void> _renameProfile(BridgeHostProfile profile) async {
+    final controller = TextEditingController(text: profile.name);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: const Text('Ganti nama host'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (v) => Navigator.of(dialogCtx).pop(v),
+          decoration: const InputDecoration(hintText: 'mis. VPS, PC Rumah'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(controller.text),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (name == null || name.trim().isEmpty) return;
+    ref.read(bridgeProfilesProvider.notifier).rename(profile.id, name);
+  }
+
+  Future<void> _deleteProfile(BridgeHostProfile profile) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: const Text('Hapus host?'),
+        content: Text(
+          'Profil "${profile.name}" (${profile.endpointLabel}) akan dihapus dari '
+          'aplikasi. Server-nya sendiri tidak berubah.',
+          style: const TextStyle(
+            fontSize: 13.5,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.diffDelText,
+            ),
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final wasActive = ref.read(bridgeProfilesProvider).activeId == profile.id;
+    if (!ref.read(bridgeProfilesProvider.notifier).remove(profile.id)) return;
+    if (!wasActive) return;
+    _loadFieldsFromActiveProfile();
+    final cfg = ref.read(bridgeConfigProvider);
+    ref
+        .read(workspaceOverviewProvider.notifier)
+        .switchHost(address: cfg.hostAddress, port: cfg.hostPort);
   }
 
   Future<void> _testConnection() async {
@@ -212,6 +345,14 @@ class _HostSettingsPageState extends ConsumerState<HostSettingsPage> {
                   const SizedBox(height: 16),
                   const Divider(height: 1),
                   const SizedBox(height: 14),
+                  _HostProfileSelector(
+                    profiles: ref.watch(bridgeProfilesProvider),
+                    onSelect: _switchProfile,
+                    onAdd: _addProfile,
+                    onRename: _renameProfile,
+                    onDelete: _deleteProfile,
+                  ),
+                  const SizedBox(height: 14),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -279,7 +420,9 @@ class _HostSettingsPageState extends ConsumerState<HostSettingsPage> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  const _FieldLabel('Bridge Token (samakan dengan .env Server)'),
+                  const _FieldLabel(
+                    'Bridge Token (samakan dengan .env Server)',
+                  ),
                   TextField(
                     controller: _bridgeTokenController,
                     obscureText: true,
@@ -1014,9 +1157,8 @@ class _PersonaMemoryCardState extends ConsumerState<_PersonaMemoryCard> {
                     ),
                     Text(
                       'Natural, santai ("aku–kamu") & ingat profil kamu',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        fontSize: 11.5,
-                      ),
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(fontSize: 11.5),
                     ),
                   ],
                 ),
@@ -1089,6 +1231,433 @@ class _PersonaMemoryCardState extends ConsumerState<_PersonaMemoryCard> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Saved bridge hosts as pastel tiles (same look as the repo cards), with
+/// add / rename / delete actions.
+class _HostProfileSelector extends StatelessWidget {
+  const _HostProfileSelector({
+    required this.profiles,
+    required this.onSelect,
+    required this.onAdd,
+    required this.onRename,
+    required this.onDelete,
+  });
+
+  final BridgeProfilesState profiles;
+  final ValueChanged<String> onSelect;
+  final VoidCallback onAdd;
+  final ValueChanged<BridgeHostProfile> onRename;
+  final ValueChanged<BridgeHostProfile> onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = profiles.active;
+    final canDelete = profiles.profiles.length > 1;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Expanded(child: _FieldLabel('Host Tersimpan')),
+            PopupMenuButton<String>(
+              tooltip: 'Opsi host "${active.name}"',
+              padding: EdgeInsets.zero,
+              color: AppColors.isDark(context)
+                  ? const Color(0xFF1E233E)
+                  : Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+                side: BorderSide(color: AppColors.adaptiveBorder(context)),
+              ),
+              onSelected: (value) {
+                if (value == 'rename') onRename(active);
+                if (value == 'delete') onDelete(active);
+              },
+              itemBuilder: (_) => [
+                _menuItem(
+                  context,
+                  value: 'rename',
+                  icon: Icons.edit_rounded,
+                  label: 'Ganti nama',
+                ),
+                _menuItem(
+                  context,
+                  value: 'delete',
+                  icon: Icons.delete_outline_rounded,
+                  label: canDelete ? 'Hapus host' : 'Hapus (minimal 1 host)',
+                  destructive: true,
+                  enabled: canDelete,
+                ),
+              ],
+              child: Container(
+                width: 30,
+                height: 30,
+                margin: const EdgeInsets.only(bottom: 6),
+                decoration: BoxDecoration(
+                  color: AppColors.adaptiveChipBg(context),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.more_horiz_rounded,
+                  size: 18,
+                  color: AppColors.adaptiveTextSecondary(context),
+                ),
+              ),
+            ),
+          ],
+        ),
+        LayoutBuilder(
+          builder: (context, constraints) => Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final p in profiles.profiles)
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: constraints.maxWidth),
+                  child: _HostTile(
+                    profile: p,
+                    isActive: p.id == profiles.activeId,
+                    onTap: () => onSelect(p.id),
+                  ),
+                ),
+              _AddHostTile(onTap: onAdd),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  PopupMenuItem<String> _menuItem(
+    BuildContext context, {
+    required String value,
+    required IconData icon,
+    required String label,
+    bool destructive = false,
+    bool enabled = true,
+  }) {
+    final color = !enabled
+        ? AppColors.textMuted
+        : destructive
+        ? AppColors.diffDelText
+        : AppColors.adaptiveTextPrimary(context);
+    return PopupMenuItem<String>(
+      value: value,
+      enabled: enabled,
+      height: 42,
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: color),
+          const SizedBox(width: 10),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HostTile extends StatelessWidget {
+  const _HostTile({
+    required this.profile,
+    required this.isActive,
+    required this.onTap,
+  });
+
+  final BridgeHostProfile profile;
+  final bool isActive;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return BouncyTap(
+      onTap: onTap,
+      semanticLabel:
+          'Host ${profile.name}, ${profile.endpointLabel}${isActive ? ', aktif' : ''}',
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.fromLTRB(8, 8, 14, 8),
+        decoration: BoxDecoration(
+          color: isActive
+              ? AppColors.adaptiveChipSelectedBg(context)
+              : AppColors.adaptiveChipBg(context),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: isActive
+                ? AppColors.primary.withValues(alpha: 0.55)
+                : AppColors.adaptiveBorder(context),
+            width: isActive ? 1.4 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: isActive ? null : AppColors.tintBlueBg,
+                gradient: isActive ? AppColors.primaryGradient : null,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(
+                Icons.dns_rounded,
+                size: 17,
+                color: isActive ? Colors.white : AppColors.tintBlueFg,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          profile.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.adaptiveTextPrimary(context),
+                          ),
+                        ),
+                      ),
+                      if (isActive) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          width: 7,
+                          height: 7,
+                          decoration: const BoxDecoration(
+                            color: AppColors.primary,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    profile.endpointLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.monoStyle(
+                      fontSize: 10.5,
+                      color: AppColors.adaptiveTextSecondary(context),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AddHostTile extends StatelessWidget {
+  const _AddHostTile({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return BouncyTap(
+      onTap: onTap,
+      semanticLabel: 'Tambah host',
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(8, 8, 14, 8),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.primary.withValues(alpha: 0.35)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 32,
+              height: 32,
+              decoration: const BoxDecoration(
+                gradient: AppColors.primaryGradient,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.add_rounded,
+                size: 18,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(width: 10),
+            const Text(
+              'Tambah host',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: AppColors.primary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NewHostResult {
+  const _NewHostResult({
+    required this.name,
+    required this.address,
+    required this.port,
+    required this.token,
+  });
+
+  final String name;
+  final String address;
+  final int port;
+  final String token;
+}
+
+class _AddHostDialog extends StatefulWidget {
+  const _AddHostDialog({
+    required this.validateAddress,
+    required this.validatePort,
+  });
+
+  final FormFieldValidator<String> validateAddress;
+  final FormFieldValidator<String> validatePort;
+
+  @override
+  State<_AddHostDialog> createState() => _AddHostDialogState();
+}
+
+class _AddHostDialogState extends State<_AddHostDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _address = TextEditingController();
+  final _port = TextEditingController(text: '8787');
+  final _token = TextEditingController();
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _address.dispose();
+    _port.dispose();
+    _token.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    Navigator.of(context).pop(
+      _NewHostResult(
+        name: _name.text.trim(),
+        address: _address.text.trim(),
+        port: int.parse(_port.text.trim()),
+        token: _token.text.trim(),
+      ),
+    );
+  }
+
+  InputDecoration _decoration(
+    BuildContext context, {
+    required String label,
+    String? hint,
+  }) {
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      filled: true,
+      fillColor: AppColors.adaptiveInputFill(context),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: AppColors.adaptiveBorder(context)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: AppColors.adaptiveBorder(context)),
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      title: const Text('Tambah host'),
+      content: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: _name,
+                autofocus: true,
+                decoration: _decoration(
+                  context,
+                  label: 'Nama',
+                  hint: 'mis. VPS',
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _address,
+                validator: widget.validateAddress,
+                keyboardType: TextInputType.url,
+                style: AppTheme.monoStyle(fontSize: 13),
+                decoration: _decoration(
+                  context,
+                  label: 'Alamat (Tailscale / IP)',
+                  hint: '100.x.y.z',
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _port,
+                validator: widget.validatePort,
+                keyboardType: TextInputType.number,
+                style: AppTheme.monoStyle(fontSize: 13),
+                decoration: _decoration(context, label: 'Port'),
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _token,
+                obscureText: true,
+                style: AppTheme.monoStyle(fontSize: 13),
+                onFieldSubmitted: (_) => _submit(),
+                decoration: _decoration(
+                  context,
+                  label: 'Bridge Token',
+                  hint: 'BRIDGE_TOKEN di .env server',
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Tambah')),
+      ],
     );
   }
 }

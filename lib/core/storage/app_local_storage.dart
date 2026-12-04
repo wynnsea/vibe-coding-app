@@ -25,11 +25,12 @@ class PersistedChatSnapshot {
 }
 
 /// Local persistent storage backed by [SharedPreferences] for:
-/// - Server Bridge config (host, port, token, enabled)
+/// - Server Bridge host profiles (host, port, token) + Remote Bridge switch
 /// - AI Gateway config (baseUrl, apiKey, useLiveGateway)
 /// - Multi-session chat history, terminal logs, and active Agent/Model/Mode
 abstract final class AppLocalStorage {
   static const String _kBridgeConfigKey = 'wynndiff_bridge_config_v1';
+  static const String _kBridgeProfilesKey = 'wynndiff_bridge_profiles_v1';
   static const String _kGatewayConfigKey = 'wynndiff_ai_gateway_config_v1';
   static const String _kChatSnapshotKey = 'wynndiff_chat_snapshot_v1';
   static const String _kTokenUsageKey = 'wynndiff_token_usage_v1';
@@ -82,6 +83,49 @@ abstract final class AppLocalStorage {
         'hostPort': config.hostPort,
         'token': config.token,
         'enabled': config.enabled,
+      }),
+    );
+  }
+
+  /// Loads saved bridge host profiles. On first run after upgrading, the old
+  /// single-host config is migrated into one profile named "Host Utama".
+  static BridgeProfilesState loadBridgeProfiles({
+    required BridgeConfig fallback,
+  }) {
+    final legacy = BridgeProfilesState.single(
+      loadBridgeConfig(fallback: fallback),
+    );
+    final raw = _prefs?.getString(_kBridgeProfilesKey);
+    if (raw == null || raw.isEmpty) return legacy;
+    try {
+      final map = jsonDecode(raw) as Map<String, dynamic>;
+      final profiles = [
+        for (final item in (map['profiles'] as List?) ?? const [])
+          ?BridgeHostProfile.fromJson(item),
+      ];
+      if (profiles.isEmpty) return legacy;
+      final activeId = map['activeId']?.toString() ?? '';
+      return BridgeProfilesState(
+        profiles: profiles,
+        activeId: profiles.any((p) => p.id == activeId)
+            ? activeId
+            : profiles.first.id,
+        enabled: map['enabled'] as bool? ?? false,
+      );
+    } catch (_) {
+      return legacy;
+    }
+  }
+
+  static Future<void> saveBridgeProfiles(BridgeProfilesState state) async {
+    final prefs = _prefs;
+    if (prefs == null) return;
+    await prefs.setString(
+      _kBridgeProfilesKey,
+      jsonEncode({
+        'activeId': state.activeId,
+        'enabled': state.enabled,
+        'profiles': [for (final p in state.profiles) p.toJson()],
       }),
     );
   }
@@ -143,9 +187,10 @@ abstract final class AppLocalStorage {
           ? savedActiveId
           : sessions.first.id;
       final savedModel = map['selectedModel']?.toString().trim() ?? '';
-      final validModel = kOpenRouterModels.any(
-        (m) => m.label == savedModel || m.id == savedModel,
-      )
+      final validModel =
+          kOpenRouterModels.any(
+            (m) => m.label == savedModel || m.id == savedModel,
+          )
           ? savedModel
           : kOpenRouterModels.first.label;
       final savedAgentId = map['selectedAgentId']?.toString().trim() ?? '';
@@ -211,7 +256,8 @@ abstract final class AppLocalStorage {
     return ChatSession(
       id: map['id']?.toString() ?? 'session-restored',
       title: map['title']?.toString() ?? 'Sesi baru',
-      repoFullName: map['repoFullName']?.toString() ?? 'OpenRouter / Remote Host',
+      repoFullName:
+          map['repoFullName']?.toString() ?? 'OpenRouter / Remote Host',
       branch: map['branch']?.toString() ?? 'main',
       updatedAt: map['updatedAt']?.toString() ?? 'Tersimpan',
       messages: [

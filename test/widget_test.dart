@@ -137,8 +137,20 @@ void main() {
       // Switch to Host tab and disconnect
       await tester.tap(find.byIcon(Icons.dns_outlined));
       await tester.pump(const Duration(milliseconds: 100));
-      await tester.drag(find.byType(ListView).first, const Offset(0, -180));
-      await tester.pump(const Duration(milliseconds: 100));
+      // Scroll until the connection buttons sit in the upper half of the
+      // screen, clear of the floating bottom nav bar.
+      final listView = find.byType(ListView).first;
+      final screenHeight = tester.view.physicalSize.height /
+          tester.view.devicePixelRatio;
+      for (var i = 0;
+          i < 10 &&
+              (find.text('Putuskan').evaluate().isEmpty ||
+                  tester.getCenter(find.text('Putuskan')).dy >
+                      screenHeight * 0.55);
+          i++) {
+        await tester.drag(listView, const Offset(0, -120));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
       expect(find.text('Tes koneksi'), findsOneWidget);
 
       await tester.tap(find.text('Putuskan'));
