@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/animation/animation.dart';
 import '../../../../core/network/wynn_bridge_client.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -605,25 +606,33 @@ class _HostSettingsPageState extends ConsumerState<HostSettingsPage> {
             ),
           ),
           const SizedBox(height: 14),
+          const _ReduceMotionCard(),
+          const SizedBox(height: 14),
           GlassCard(
             blur: false,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             onTap: () => Navigator.of(context).push(
-              EtherealPageRoute<void>(builder: (_) => const TokenUsagePage()),
+              EtherealPageRoute<void>(
+                builder: (_) => const TokenUsagePage(heroOrigin: 'host'),
+              ),
             ),
             child: Row(
               children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: AppColors.tintBlueBg,
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                  child: const Icon(
-                    Icons.data_usage_rounded,
-                    color: AppColors.tintBlueFg,
-                    size: 20,
+                SharedElement(
+                  tag: HeroTags.tokenUsageIcon('host'),
+                  flightShuttleBuilder: SharedElementShuttles.crossFade,
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: AppColors.tintBlueBg,
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: const Icon(
+                      Icons.data_usage_rounded,
+                      color: AppColors.tintBlueFg,
+                      size: 20,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -1339,26 +1348,33 @@ class _HostProfileSelector extends StatelessWidget {
             borderRadius: BorderRadius.circular(18),
             border: Border.all(color: AppColors.adaptiveBorder(context)),
           ),
-          child: Column(
+          // Layout + exit animation: host baru membuka ruang lalu muncul,
+          // host yang dihapus bergeser keluar lalu barisnya menutup.
+          child: AnimatedPresenceList(
             children: [
-              for (var i = 0; i < profiles.profiles.length; i++) ...[
-                if (i > 0)
-                  Divider(
-                    height: 1,
-                    thickness: 1,
-                    indent: 60,
-                    color: AppColors.adaptiveBorder(context)
-                        .withValues(alpha: 0.5),
-                  ),
-                _HostRow(
-                  profile: profiles.profiles[i],
-                  isActive: profiles.profiles[i].id == profiles.activeId,
-                  canDelete: canDelete,
-                  onTap: () => onSelect(profiles.profiles[i].id),
-                  onRename: () => onRename(profiles.profiles[i]),
-                  onDelete: () => onDelete(profiles.profiles[i]),
+              for (final (i, profile) in profiles.profiles.indexed)
+                Column(
+                  key: ValueKey(profile.id),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (i > 0)
+                      Divider(
+                        height: 1,
+                        thickness: 1,
+                        indent: 60,
+                        color: AppColors.adaptiveBorder(context)
+                            .withValues(alpha: 0.5),
+                      ),
+                    _HostRow(
+                      profile: profile,
+                      isActive: profile.id == profiles.activeId,
+                      canDelete: canDelete,
+                      onTap: () => onSelect(profile.id),
+                      onRename: () => onRename(profile),
+                      onDelete: () => onDelete(profile),
+                    ),
+                  ],
                 ),
-              ],
             ],
           ),
         ),
@@ -1386,113 +1402,129 @@ class _HostRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
+    final colorDuration = Motion.fadeDuration(context, MotionDurations.medium);
+    return AnimatedContainer(
+      duration: colorDuration,
+      curve: MotionCurves.inOut,
       color: isActive
           ? AppColors.adaptiveChipSelectedBg(context)
           : Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
-          child: Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: isActive ? null : AppColors.tintBlueBg,
-                  gradient: isActive ? AppColors.primaryGradient : null,
-                  borderRadius: BorderRadius.circular(11),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+            child: Row(
+              children: [
+                AnimatedContainer(
+                  duration: colorDuration,
+                  curve: MotionCurves.inOut,
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: isActive ? null : AppColors.tintBlueBg,
+                    gradient: isActive ? AppColors.primaryGradient : null,
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(
+                    Icons.dns_rounded,
+                    size: 18,
+                    color: isActive ? Colors.white : AppColors.tintBlueFg,
+                  ),
                 ),
-                child: Icon(
-                  Icons.dns_rounded,
-                  size: 18,
-                  color: isActive ? Colors.white : AppColors.tintBlueFg,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        profile.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.adaptiveTextPrimary(context),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        profile.endpointLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.monoStyle(
+                          fontSize: 11,
+                          color: AppColors.adaptiveTextSecondary(context),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      profile.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                // Spring: label "Aktif" muncul memantul di host baru dan
+                // menyusut keluar dari host lama.
+                AnimatedVisibility(
+                  visible: isActive,
+                  axis: Axis.horizontal,
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: const Text(
+                      'Aktif',
                       style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.adaptiveTextPrimary(context),
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.primary,
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      profile.endpointLabel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTheme.monoStyle(
-                        fontSize: 11,
-                        color: AppColors.adaptiveTextSecondary(context),
-                      ),
+                  ),
+                ),
+                PopupMenuButton<String>(
+                  tooltip: 'Opsi ${profile.name}',
+                  icon: Icon(
+                    Icons.more_vert_rounded,
+                    size: 18,
+                    color: AppColors.adaptiveTextSecondary(context),
+                  ),
+                  color: AppColors.isDark(context)
+                      ? const Color(0xFF1E233E)
+                      : Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(18),
+                    side: BorderSide(color: AppColors.adaptiveBorder(context)),
+                  ),
+                  onSelected: (value) {
+                    if (value == 'rename') onRename();
+                    if (value == 'delete') onDelete();
+                  },
+                  itemBuilder: (_) => [
+                    _menuItem(
+                      context,
+                      value: 'rename',
+                      icon: Icons.edit_rounded,
+                      label: 'Ganti nama',
+                    ),
+                    _menuItem(
+                      context,
+                      value: 'delete',
+                      icon: Icons.delete_outline_rounded,
+                      label: canDelete
+                          ? 'Hapus host'
+                          : 'Hapus (minimal 1 host)',
+                      destructive: true,
+                      enabled: canDelete,
                     ),
                   ],
                 ),
-              ),
-              if (isActive)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                  child: const Text(
-                    'Aktif',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                ),
-              PopupMenuButton<String>(
-                tooltip: 'Opsi ${profile.name}',
-                icon: Icon(
-                  Icons.more_vert_rounded,
-                  size: 18,
-                  color: AppColors.adaptiveTextSecondary(context),
-                ),
-                color: AppColors.isDark(context)
-                    ? const Color(0xFF1E233E)
-                    : Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(18),
-                  side: BorderSide(color: AppColors.adaptiveBorder(context)),
-                ),
-                onSelected: (value) {
-                  if (value == 'rename') onRename();
-                  if (value == 'delete') onDelete();
-                },
-                itemBuilder: (_) => [
-                  _menuItem(
-                    context,
-                    value: 'rename',
-                    icon: Icons.edit_rounded,
-                    label: 'Ganti nama',
-                  ),
-                  _menuItem(
-                    context,
-                    value: 'delete',
-                    icon: Icons.delete_outline_rounded,
-                    label: canDelete ? 'Hapus host' : 'Hapus (minimal 1 host)',
-                    destructive: true,
-                    enabled: canDelete,
-                  ),
-                ],
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -1790,6 +1822,59 @@ class _EndpointRow extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// "Kurangi animasi": menggabungkan pilihan pengguna dengan setelan
+/// aksesibilitas OS. Bila OS sudah meminta, saklarnya terkunci aktif.
+class _ReduceMotionCard extends ConsumerWidget {
+  const _ReduceMotionCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final userReduced = ref.watch(reduceMotionProvider);
+    final systemReduced =
+        MotionPreferences.maybeOf(context)?.systemReduced ?? false;
+    final reduced = userReduced || systemReduced;
+
+    return GlassCard(
+      blur: false,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      child: SwitchListTile.adaptive(
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        secondary: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: AppColors.tintTealBg,
+            borderRadius: BorderRadius.circular(13),
+          ),
+          child: Icon(
+            reduced ? Icons.motion_photos_off_rounded : Icons.animation_rounded,
+            color: AppColors.tintTealFg,
+            size: 20,
+          ),
+        ),
+        title: const Text(
+          'Kurangi animasi',
+          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+        ),
+        subtitle: Text(
+          systemReduced
+              ? 'Diatur oleh setelan aksesibilitas perangkat'
+              : reduced
+              ? 'Gerak, pegas & gulungan angka dimatikan; hanya fade singkat'
+              : 'Animasi pegas, morph & transisi penuh aktif',
+          style: const TextStyle(fontSize: 11.5),
+        ),
+        value: reduced,
+        activeTrackColor: AppColors.primary,
+        onChanged: systemReduced
+            ? null
+            : (v) => ref.read(reduceMotionProvider.notifier).setReduceMotion(v),
       ),
     );
   }

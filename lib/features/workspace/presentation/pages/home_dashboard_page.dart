@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/animation/hero_tags.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/glass_surface.dart';
 import '../../../../core/widgets/motion_widgets.dart';
@@ -51,7 +52,7 @@ class HomeDashboardPage extends ConsumerWidget {
             title: s.title,
             repoFullName: s.repoFullName,
             branch: s.branch,
-            summary: '${s.messages.length} pesan · ${s.updatedAt}',
+            summary: '${s.messages.length} pesan',
             progressPercent: 100,
             changedFilesCount: diffState.snapshot.files.length,
             updatedAtLabel: s.updatedAt,
@@ -74,7 +75,8 @@ class HomeDashboardPage extends ConsumerWidget {
       QuickMetric(
         id: 'repos',
         title: 'Repositories',
-        subtitle: status.repoFullName,
+        // Nama repo tanpa pemilik agar muat di kartu kecil.
+        subtitle: status.repoFullName.split('/').last,
         progressPercent: status.isConnected ? 100 : 0,
         ringLabel: status.isConnected ? 'ON' : 'OFF',
         tone: MetricTone.blue,
@@ -96,7 +98,9 @@ class HomeDashboardPage extends ConsumerWidget {
       QuickMetric(
         id: 'sessions',
         title: 'Saved Sessions',
-        subtitle: '${savedSessions.length} sesi · ${chatState.selectedModel}',
+        subtitle: savedSessions.isEmpty
+            ? 'Belum ada sesi'
+            : '${savedSessions.length} sesi tersimpan',
         progressPercent: savedSessions.isEmpty
             ? 0
             : (savedSessions.length * 20).clamp(20, 100),
@@ -205,6 +209,15 @@ class HomeDashboardPage extends ConsumerWidget {
                 onTap: openAgentHub,
               ),
             ),
+            const SizedBox(height: 12),
+            FadeSlideEntrance(
+              delay: const Duration(milliseconds: 105),
+              child: HostSessionInfoCard(
+                status: status,
+                changedFilesCount: diffState.snapshot.files.length,
+                systemStats: systemStats,
+              ),
+            ),
             const SizedBox(height: 22),
             FadeSlideEntrance(
               delay: const Duration(milliseconds: 140),
@@ -226,11 +239,13 @@ class HomeDashboardPage extends ConsumerWidget {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: liveMetrics.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              // Tinggi tetap yang ikut skala teks (bukan rasio lebar), agar
+              // judul + subjudul dua baris selalu muat di layar sempit.
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
                 crossAxisSpacing: 12,
                 mainAxisSpacing: 12,
-                childAspectRatio: 1.05,
+                mainAxisExtent: 84 + MediaQuery.textScalerOf(context).scale(58),
               ),
               itemBuilder: (context, index) {
                 final metric = liveMetrics[index];
@@ -238,12 +253,16 @@ class HomeDashboardPage extends ConsumerWidget {
                   delay: Duration(milliseconds: 180 + index * 55),
                   child: QuickMetricCard(
                     metric: metric,
+                    iconHeroTag: metric.actionKey == 'tokens'
+                        ? HeroTags.tokenUsageIcon('home')
+                        : null,
                     onTap: () {
                       switch (metric.actionKey) {
                         case 'tokens':
                           Navigator.of(context).push(
                             EtherealPageRoute<void>(
-                              builder: (_) => const TokenUsagePage(),
+                              builder: (_) =>
+                                  const TokenUsagePage(heroOrigin: 'home'),
                             ),
                           );
                         case 'repos':
@@ -314,20 +333,6 @@ class HomeDashboardPage extends ConsumerWidget {
                 onTap: () => onNavigateTab(1),
                 child: Row(
                   children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: AppColors.primarySoft,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: const Icon(
-                        Icons.forum_outlined,
-                        color: AppColors.primary,
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -349,11 +354,8 @@ class HomeDashboardPage extends ConsumerWidget {
                         ],
                       ),
                     ),
-                    const Icon(
-                      Icons.arrow_forward_rounded,
-                      size: 18,
-                      color: AppColors.textSecondary,
-                    ),
+                    const SizedBox(width: 10),
+                    const ChevronBadge(),
                   ],
                 ),
               )

@@ -394,12 +394,8 @@ class _InvestigationChatPageState extends ConsumerState<InvestigationChatPage> {
                       if (message.isUser) {
                         return UserMessageBubble(message: message);
                       }
-                      final lastAgentIndex = chatState.messages.lastIndexWhere(
-                        (m) => !m.isUser,
-                      );
                       return InvestigationMessageBubble(
                         message: message,
-                        isLatestAgentMessage: msgIndex == lastAgentIndex,
                         diffFilesByPath: diffFilesByPath,
                         onFileTap: (filePath) => showGitDiffBottomSheet(
                           context,

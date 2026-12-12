@@ -25,7 +25,7 @@ void main() {
       // Home Dashboard (dynamic greeting for Wayan)
       expect(find.textContaining('Selamat '), findsOneWidget);
       expect(find.text('Wayan'), findsOneWidget);
-      expect(find.text('Active Host Session'), findsOneWidget);
+      expect(find.text('SESI HOST AKTIF'), findsOneWidget);
       expect(find.text('Quick Workspace'), findsOneWidget);
 
       await tester.drag(find.byType(ListView).first, const Offset(0, -240));
@@ -76,17 +76,28 @@ void main() {
       await tester.tap(find.byIcon(Icons.difference_outlined));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
-      expect(find.text('Working tree bersih'), findsOneWidget);
+      expect(find.text('Hubungkan repo dulu'), findsOneWidget);
 
       // Open Host tab -> open Terminal Logs inside Host
       await tester.tap(find.byIcon(Icons.dns_outlined));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
-      await tester.scrollUntilVisible(
-        find.text('Terminal Logs'),
-        300,
-        scrollable: find.byType(Scrollable).first,
+      // Scroll lewat posisi scrollable, bukan drag: titik tengah layar bisa
+      // jatuh di TextField multi-baris yang ikut menyerap gestur vertikal.
+      final hostList = tester.state<ScrollableState>(
+        find.byType(Scrollable).first,
       );
+      while (find.text('Terminal Logs').evaluate().isEmpty &&
+          hostList.position.pixels < hostList.position.maxScrollExtent) {
+        hostList.position.jumpTo(
+          (hostList.position.pixels + 300).clamp(
+            0.0,
+            hostList.position.maxScrollExtent,
+          ),
+        );
+        await tester.pump();
+      }
+      await tester.ensureVisible(find.text('Terminal Logs'));
       await tester.pump(const Duration(milliseconds: 200));
       await tester.tap(find.text('Terminal Logs'));
       await tester.pump();
@@ -100,7 +111,7 @@ void main() {
       await tester.tap(find.byIcon(Icons.home_rounded));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
-      await tester.tap(find.text('Active Host Session'));
+      await tester.tap(find.text('SESI HOST AKTIF'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 450));
 
@@ -132,7 +143,7 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 100));
 
-      expect(find.text('Active Host Session'), findsOneWidget);
+      expect(find.text('SESI HOST AKTIF'), findsOneWidget);
 
       // Switch to Host tab and disconnect
       await tester.tap(find.byIcon(Icons.dns_outlined));
@@ -198,6 +209,6 @@ void main() {
 
     await tester.pump(const Duration(milliseconds: 1500));
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Active Host Session'), findsOneWidget);
+    expect(find.text('SESI HOST AKTIF'), findsOneWidget);
   });
 }

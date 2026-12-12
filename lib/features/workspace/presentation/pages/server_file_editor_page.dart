@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/animation/morph.dart';
 import '../../../../core/network/wynn_bridge_client.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -32,7 +33,20 @@ class _ServerFileEditorPageState extends ConsumerState<ServerFileEditorPage> {
   late final TextEditingController _controller;
   late final bool _usesCrlf;
   late String _savedText;
-  bool _saving = false;
+  MorphButtonStatus _saveStatus = MorphButtonStatus.idle;
+  Timer? _statusTimer;
+
+  bool get _saving => _saveStatus == MorphButtonStatus.loading;
+
+  /// Menampilkan hasil simpan (centang / silang) sebentar di tombol yang
+  /// ber-morph, lalu kembali ke bentuk pill.
+  void _flashStatus(MorphButtonStatus status, Duration hold) {
+    _statusTimer?.cancel();
+    setState(() => _saveStatus = status);
+    _statusTimer = Timer(hold, () {
+      if (mounted) setState(() => _saveStatus = MorphButtonStatus.idle);
+    });
+  }
 
   @override
   void initState() {
@@ -46,6 +60,7 @@ class _ServerFileEditorPageState extends ConsumerState<ServerFileEditorPage> {
 
   @override
   void dispose() {
+    _statusTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }
@@ -54,7 +69,8 @@ class _ServerFileEditorPageState extends ConsumerState<ServerFileEditorPage> {
 
   Future<void> _save() async {
     if (_saving || !_isDirty) return;
-    setState(() => _saving = true);
+    _statusTimer?.cancel();
+    setState(() => _saveStatus = MorphButtonStatus.loading);
     final text = _controller.text;
     final payload = _usesCrlf ? text.replaceAll('\n', '\r\n') : text;
     try {
@@ -64,10 +80,11 @@ class _ServerFileEditorPageState extends ConsumerState<ServerFileEditorPage> {
         content: payload,
       );
       if (!mounted) return;
-      setState(() {
-        _savedText = text;
-        _saving = false;
-      });
+      _savedText = text;
+      _flashStatus(
+        MorphButtonStatus.success,
+        const Duration(milliseconds: 1100),
+      );
       unawaited(ref.read(gitDiffProvider.notifier).refresh());
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -77,7 +94,10 @@ class _ServerFileEditorPageState extends ConsumerState<ServerFileEditorPage> {
       );
     } catch (e) {
       if (!mounted) return;
-      setState(() => _saving = false);
+      _flashStatus(
+        MorphButtonStatus.failure,
+        const Duration(milliseconds: 1400),
+      );
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -182,25 +202,15 @@ class _ServerFileEditorPageState extends ConsumerState<ServerFileEditorPage> {
                               ),
                             ),
                             const SizedBox(width: 8),
-                            FilledButton.icon(
-                              onPressed: dirty && !_saving ? _save : null,
-                              style: FilledButton.styleFrom(
-                                backgroundColor: AppColors.primary,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                              ),
-                              icon: _saving
-                                  ? const SizedBox(
-                                      width: 16,
-                                      height: 16,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Colors.white,
-                                      ),
-                                    )
-                                  : const Icon(Icons.save_rounded, size: 18),
-                              label: Text(dirty ? 'Simpan' : 'Tersimpan'),
+                            // Morph: pill "Simpan" → lingkaran loading →
+                            // centang/silang → kembali ke pill.
+                            MorphButton(
+                              label: dirty ? 'Simpan' : 'Tersimpan',
+                              icon: dirty
+                                  ? Icons.save_rounded
+                                  : Icons.cloud_done_rounded,
+                              status: _saveStatus,
+                              onPressed: dirty ? _save : null,
                             ),
                           ],
                         ),

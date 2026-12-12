@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/animation/animation.dart';
 import '../../../../core/network/wynn_bridge_client.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -38,13 +39,23 @@ class _ServerFileBrowserSheetState
   bool _loading = false;
   String? _error;
 
+  /// Naik setiap kali pindah folder, sehingga daftar baru di-stagger ulang;
+  /// refresh di folder yang sama (buat/hapus/ganti nama) tidak menaikkannya
+  /// agar item yang berubah saja yang beranimasi masuk/keluar.
+  int _listGeneration = 0;
+
+  /// Di atas batas ini daftar memakai ListView lazy tanpa animasi per item.
+  static const _maxAnimatedEntries = 150;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadDir('.'));
   }
 
-  Future<void> _loadDir(String dir) async {
+  /// [silent]: muat ulang tanpa spinner (setelah buat/hapus/ganti nama) agar
+  /// daftar lama tetap tampil dan perubahannya dianimasikan.
+  Future<void> _loadDir(String dir, {bool silent = false}) async {
     final cfg = ref.read(bridgeConfigProvider);
     if (!cfg.isActive) {
       setState(() {
@@ -54,7 +65,7 @@ class _ServerFileBrowserSheetState
       return;
     }
     setState(() {
-      _loading = true;
+      _loading = !silent;
       _error = null;
       _openedFile = null;
     });
@@ -62,6 +73,7 @@ class _ServerFileBrowserSheetState
       final list = await WynnBridgeClient().fetchFiles(cfg, dir: dir);
       if (!mounted) return;
       setState(() {
+        if (!silent || dir != _currentDir) _listGeneration++;
         _currentDir = dir;
         _entries = list;
         _loading = false;
@@ -163,7 +175,7 @@ class _ServerFileBrowserSheetState
       isDir ? 'Folder dibuat: $path' : 'File dibuat: $path',
     );
     if (!ok) return;
-    await _loadDir(_currentDir);
+    await _loadDir(_currentDir, silent: true);
     if (!isDir) await _editFile(path, '');
   }
 
@@ -180,7 +192,7 @@ class _ServerFileBrowserSheetState
       (cfg) => WynnBridgeClient().renamePath(cfg, from: entry.path, to: target),
       'Diganti nama jadi $target',
     );
-    if (ok) await _loadDir(_currentDir);
+    if (ok) await _loadDir(_currentDir, silent: true);
   }
 
   Future<void> _deleteEntry(ServerFileEntry entry) async {
@@ -222,7 +234,7 @@ class _ServerFileBrowserSheetState
       ),
       'Dihapus: ${entry.path}',
     );
-    if (ok) await _loadDir(_currentDir);
+    if (ok) await _loadDir(_currentDir, silent: true);
   }
 
   Future<void> _editFile(String path, String content) async {
@@ -479,106 +491,123 @@ class _ServerFileBrowserSheetState
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       )
-                    : ListView.separated(
-                        controller: scrollController,
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                        itemCount: _entries.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 8),
-                        itemBuilder: (context, index) {
-                          final item = _entries[index];
-                          return GlassCard(
-                            blur: false,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 11,
-                            ),
-                            borderRadius: 16,
-                            onTap: () => _openFile(item),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  item.isDir
-                                      ? Icons.folder_rounded
-                                      : Icons.description_outlined,
-                                  size: 20,
-                                  color: item.isDir
-                                      ? AppColors.primary
-                                      : AppColors.textSecondary,
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    item.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppTheme.monoStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: item.isDir
-                                          ? FontWeight.w700
-                                          : FontWeight.w500,
-                                      color:
-                                          Theme.of(context)
-                                              .textTheme
-                                              .bodyMedium
-                                              ?.color ??
-                                          AppColors.textPrimary,
-                                    ),
-                                  ),
-                                ),
-                                if (!item.isDir)
-                                  Text(
-                                    _formatBytes(item.size),
-                                    style: Theme.of(context).textTheme.bodySmall
-                                        ?.copyWith(fontSize: 10.5),
-                                  ),
-                                SizedBox(
-                                  width: 32,
-                                  height: 28,
-                                  child: PopupMenuButton<String>(
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(18),
-                                    ),
-                                    tooltip: 'Opsi ${item.name}',
-                                    padding: EdgeInsets.zero,
-                                    icon: const Icon(
-                                      Icons.more_vert_rounded,
-                                      size: 18,
-                                      color: AppColors.textMuted,
-                                    ),
-                                    onSelected: (action) {
-                                      if (action == 'rename') {
-                                        _renameEntry(item);
-                                      } else if (action == 'delete') {
-                                        _deleteEntry(item);
-                                      }
-                                    },
-                                    itemBuilder: (_) => const [
-                                      PopupMenuItem(
-                                        value: 'rename',
-                                        child: Text('Ganti nama / pindah'),
-                                      ),
-                                      PopupMenuItem(
-                                        value: 'delete',
-                                        child: Text(
-                                          'Hapus',
-                                          style: TextStyle(
-                                            color: AppColors.diffDelText,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
+                    : _buildEntryList(scrollController),
               ),
             ],
           ),
         );
       },
+    );
+  }
+
+  Widget _buildEntryList(ScrollController scrollController) {
+    if (_entries.length > _maxAnimatedEntries) {
+      return ListView.separated(
+        controller: scrollController,
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        itemCount: _entries.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 8),
+        itemBuilder: (context, index) => _entryTile(context, _entries[index]),
+      );
+    }
+    // Stagger saat folder dibuka; layout + exit animation saat file dibuat,
+    // dihapus, atau diganti nama di folder yang sama.
+    return StaggerScope(
+      key: ValueKey('stagger-$_listGeneration'),
+      interval: const Duration(milliseconds: 40),
+      child: SingleChildScrollView(
+        controller: scrollController,
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        child: AnimatedPresenceList(
+          key: ValueKey('presence-$_listGeneration'),
+          itemSpacing: 8,
+          children: [
+            for (final (index, item) in _entries.indexed)
+              StaggerItem(
+                key: ValueKey(item.path),
+                index: index,
+                offset: const Offset(0, 14),
+                child: _entryTile(context, item),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _entryTile(BuildContext context, ServerFileEntry item) {
+    return GlassCard(
+      key: ValueKey(item.path),
+      blur: false,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      borderRadius: 16,
+      onTap: () => _openFile(item),
+      child: Row(
+        children: [
+          Icon(
+            item.isDir ? Icons.folder_rounded : Icons.description_outlined,
+            size: 20,
+            color: item.isDir ? AppColors.primary : AppColors.textSecondary,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              item.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTheme.monoStyle(
+                fontSize: 12.5,
+                fontWeight: item.isDir ? FontWeight.w700 : FontWeight.w500,
+                color:
+                    Theme.of(context).textTheme.bodyMedium?.color ??
+                    AppColors.textPrimary,
+              ),
+            ),
+          ),
+          if (!item.isDir)
+            Text(
+              _formatBytes(item.size),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(fontSize: 10.5),
+            ),
+          SizedBox(
+            width: 32,
+            height: 28,
+            child: PopupMenuButton<String>(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+              ),
+              tooltip: 'Opsi ${item.name}',
+              padding: EdgeInsets.zero,
+              icon: const Icon(
+                Icons.more_vert_rounded,
+                size: 18,
+                color: AppColors.textMuted,
+              ),
+              onSelected: (action) {
+                if (action == 'rename') {
+                  _renameEntry(item);
+                } else if (action == 'delete') {
+                  _deleteEntry(item);
+                }
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: 'rename',
+                  child: Text('Ganti nama / pindah'),
+                ),
+                PopupMenuItem(
+                  value: 'delete',
+                  child: Text(
+                    'Hapus',
+                    style: TextStyle(color: AppColors.diffDelText),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 

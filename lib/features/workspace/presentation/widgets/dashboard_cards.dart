@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/animation/animation.dart';
 import '../../../../core/network/wynn_bridge_client.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/glass_surface.dart';
@@ -37,207 +38,262 @@ class HostHeroCard extends StatelessWidget {
       HostConnectionState.connecting => AppColors.tintAmberFg,
       HostConnectionState.disconnected => AppColors.diffDelText,
     };
+    final stats = systemStats;
+    final hasTelemetry = stats != null && stats.hasTelemetry;
+    final secondary = AppColors.adaptiveTextSecondary(context);
 
     return BouncyTap(
       onTap: onTap,
       child: GlassCard(
-        padding: const EdgeInsets.fromLTRB(18, 18, 14, 18),
+        padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
         borderRadius: 26,
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
-              flex: 6,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (status.connectionState ==
-                          HostConnectionState.connecting)
-                        const PulsingDot(
-                          size: 7.5,
-                          color: AppColors.tintAmberFg,
-                        )
-                      else if (status.connectionState ==
-                          HostConnectionState.connected)
-                        const PulsingDot(size: 7.5)
-                      else
-                        Container(
-                          width: 9,
-                          height: 9,
-                          margin: const EdgeInsets.symmetric(horizontal: 3),
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: AppColors.diffDelText,
+                      // Overline kecil: status sesi host.
+                      Row(
+                        children: [
+                          if (status.connectionState ==
+                              HostConnectionState.disconnected)
+                            Container(
+                              width: 7,
+                              height: 7,
+                              margin: const EdgeInsets.symmetric(horizontal: 3),
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: AppColors.diffDelText,
+                              ),
+                            )
+                          else
+                            PulsingDot(size: 6.5, color: statusColor),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              'SESI HOST AKTIF',
+                              maxLines: 1,
+                              softWrap: false,
+                              overflow: TextOverflow.fade,
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.8,
+                                color: secondary,
+                              ),
+                            ),
                           ),
-                        ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          'Active Host Session',
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      // Nama repo sebagai judul; boleh dua baris, tidak
+                      // dipotong di tengah.
+                      Text(
+                        status.repoFullName,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(
+                              fontSize: 16,
+                              height: 1.25,
+                              fontWeight: FontWeight.w800,
+                            ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
-                  if (systemStats != null && systemStats!.hasTelemetry)
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        _TelemetryChip(
-                          label: 'CPU ${systemStats!.cpuPercent.round()}%',
-                          color: AppColors.tintBlueFg,
-                          bg: AppColors.tintBlueBg,
-                        ),
-                        _TelemetryChip(
-                          label:
-                              'RAM ${systemStats!.memUsedGb}/${systemStats!.memTotalGb}G',
-                          color: AppColors.tintPurpleFg,
-                          bg: AppColors.tintPurpleBg,
-                        ),
-                        _TelemetryChip(
-                          label: 'Disk ${systemStats!.diskPercent.round()}%',
-                          color: AppColors.tintAmberFg,
-                          bg: AppColors.tintAmberBg,
-                        ),
-                        if (systemStats!.uptimeLabel.isNotEmpty)
-                          _TelemetryChip(
-                            label: 'Up ${systemStats!.uptimeLabel}',
-                            color: AppColors.tintGreenFg,
-                            bg: AppColors.tintGreenBg,
-                          ),
-                      ],
-                    )
-                  else
-                    TweenAnimationBuilder<double>(
-                      tween: Tween(begin: 0, end: tokenBudgetProgress),
-                      duration: const Duration(milliseconds: 700),
-                      curve: Curves.easeOutCubic,
-                      builder: (context, animatedProgress, _) {
-                        final pct = (animatedProgress * 100).round();
-                        return Column(
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    tokenUsageLabel.isNotEmpty
-                                        ? tokenUsageLabel
-                                        : 'Branch: ${status.branch}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: Theme.of(context)
-                                          .textTheme
-                                          .bodyMedium
-                                          ?.color,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  '$pct%',
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: Theme.of(context)
-                                        .textTheme
-                                        .bodyMedium
-                                        ?.color,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 7),
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(99),
+                ),
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 84,
+                  height: 96,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    alignment: Alignment.topCenter,
+                    children: [
+                      const WynnAiAvatar(
+                        size: AvatarSize.md,
+                        customSize: 76,
+                        heroTag: 'wynn-agent-orb',
+                        showBubbleOnTap: true,
+                      ),
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: IgnorePointer(
+                          child: Center(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
                               child: Container(
-                                height: 8,
-                                color: AppColors.primarySoft,
-                                alignment: Alignment.centerLeft,
-                                child: FractionallySizedBox(
-                                  widthFactor: animatedProgress.clamp(0.0, 1.0),
-                                  child: Container(
-                                    decoration: BoxDecoration(
-                                      gradient: AppColors.progressGradient,
-                                      borderRadius: BorderRadius.circular(99),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.isDark(context)
+                                      ? const Color(0xFF232846)
+                                      : Colors.white,
+                                  borderRadius: BorderRadius.circular(99),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: statusColor.withValues(
+                                        alpha: 0.18,
+                                      ),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 3),
                                     ),
+                                  ],
+                                ),
+                                child: RollingText(
+                                  status.connectionLabel.toUpperCase(),
+                                  alignment: Alignment.center,
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.3,
+                                    color: statusColor,
                                   ),
                                 ),
                               ),
                             ),
-                          ],
-                        );
-                      },
-                    ),
-                  const SizedBox(height: 11),
-                  Text(
-                    status.isConnected
-                        ? '${status.repoFullName} · $changedFilesCount diffs · ${status.latencyMs}ms'
-                        : '${status.repoFullName} · ${status.connectionLabel}',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      fontSize: 11.8,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            SizedBox(
-              width: 96,
-              height: 98,
-              child: Stack(
-                clipBehavior: Clip.none,
-                alignment: Alignment.center,
-                children: [
-                  const WynnAiAvatar(
-                    size: AvatarSize.md,
-                    customSize: 82,
-                    heroTag: 'wynn-agent-orb',
-                    showBubbleOnTap: true,
-                  ),
-                  Positioned(
-                    bottom: 0,
-                    child: IgnorePointer(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(99),
-                          boxShadow: [
-                            BoxShadow(
-                              color: statusColor.withValues(alpha: 0.18),
-                              blurRadius: 8,
-                              offset: const Offset(0, 3),
-                            ),
-                          ],
-                        ),
-                        child: Text(
-                          status.connectionLabel.toUpperCase(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.3,
-                            color: statusColor,
                           ),
                         ),
                       ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (hasTelemetry)
+              Row(
+                children: [
+                  Expanded(
+                    child: _MeterTile(
+                      label: 'CPU',
+                      percent: stats.cpuPercent,
+                      detail: '${stats.cpuCores} core',
+                      color: AppColors.tintBlueFg,
+                      bg: AppColors.tintBlueBg,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _MeterTile(
+                      label: 'RAM',
+                      percent: stats.memPercent,
+                      detail:
+                          '${_gb(stats.memUsedGb)}/${_gb(stats.memTotalGb)}G',
+                      color: AppColors.tintPurpleFg,
+                      bg: AppColors.tintPurpleBg,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _MeterTile(
+                      label: 'Disk',
+                      percent: stats.diskPercent,
+                      detail:
+                          '${_gb(stats.diskUsedGb)}/${_gb(stats.diskTotalGb)}G',
+                      color: AppColors.tintAmberFg,
+                      bg: AppColors.tintAmberBg,
                     ),
                   ),
                 ],
+              )
+            else
+              _TokenBudgetBar(
+                label: tokenUsageLabel.isNotEmpty
+                    ? tokenUsageLabel
+                    : 'Branch: ${status.branch}',
+                progress: tokenBudgetProgress,
               ),
-            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// `2.2`, `15.6`, `106`: satu desimal hanya untuk angka kecil.
+  static String _gb(double value) =>
+      value >= 100 ? value.round().toString() : value.toStringAsFixed(1);
+}
+
+/// Kartu terpisah di bawah [HostHeroCard]: info sesi host dalam kolom
+/// sejajar (label kecil + nilai) dengan pemisah tipis.
+class HostSessionInfoCard extends StatelessWidget {
+  const HostSessionInfoCard({
+    super.key,
+    required this.status,
+    required this.changedFilesCount,
+    this.systemStats,
+  });
+
+  final HostStatus status;
+  final int changedFilesCount;
+  final SystemStats? systemStats;
+
+  @override
+  Widget build(BuildContext context) {
+    final stats = systemStats;
+    final items = <(String, String)>[
+      ('Branch', status.branch),
+      if (status.isConnected) ...[
+        ('Diff', '$changedFilesCount file'),
+        ('Latency', '${status.latencyMs} ms'),
+      ],
+      if (stats != null && stats.hasTelemetry && stats.uptimeLabel.isNotEmpty)
+        ('Uptime', stats.uptimeLabel),
+    ];
+    final divider = AppColors.adaptiveBorder(context).withValues(alpha: 0.6);
+    return GlassCard(
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+      borderRadius: 20,
+      child: IntrinsicHeight(
+        child: Row(
+          children: [
+            for (final (i, (label, value)) in items.indexed) ...[
+              if (i > 0)
+                VerticalDivider(width: 1, thickness: 1, color: divider),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Column(
+                    children: [
+                      Text(
+                        label,
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.adaptiveTextSecondary(context),
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      // Diperkecil bila sempit, tidak dipotong "…".
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          value,
+                          maxLines: 1,
+                          softWrap: false,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.adaptiveTextPrimary(context),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -245,43 +301,213 @@ class HostHeroCard extends StatelessWidget {
   }
 }
 
-class _TelemetryChip extends StatelessWidget {
-  const _TelemetryChip({
+class _MetaItem extends StatelessWidget {
+  const _MetaItem({required this.icon, required this.label, this.style});
+
+  final IconData icon;
+  final String label;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 13, color: style?.color),
+        const SizedBox(width: 3),
+        Flexible(child: Text(label, style: style)),
+      ],
+    );
+  }
+}
+
+/// Meter telemetri server: label, persen yang bergulung, bar pegas, dan
+/// detail kecil (core / GB).
+class _MeterTile extends StatelessWidget {
+  const _MeterTile({
     required this.label,
+    required this.percent,
+    required this.detail,
     required this.color,
     required this.bg,
   });
 
   final String label;
+  final double percent;
+  final String detail;
   final Color color;
   final Color bg;
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
+    final value = percent.clamp(0, 100).round();
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.fromLTRB(10, 9, 10, 10),
       decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(10),
+        color: isDark ? color.withValues(alpha: 0.14) : bg,
+        borderRadius: BorderRadius.circular(14),
       ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 10.8,
-          fontWeight: FontWeight.w700,
-          color: color,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                  color: color,
+                ),
+              ),
+              const Spacer(),
+              Flexible(
+                flex: 3,
+                child: RollingNumber(
+                  value: value,
+                  suffix: '%',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: color,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: SizedBox(
+              height: 5,
+              child: SpringBuilder(
+                from: 0,
+                value: value / 100,
+                spring: MotionSprings.smooth,
+                builder: (context, t, _) => Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ColoredBox(color: color.withValues(alpha: 0.16)),
+                    FractionallySizedBox(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: t.clamp(0.0, 1.0),
+                      child: ColoredBox(color: color),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              detail,
+              maxLines: 1,
+              softWrap: false,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+                color: AppColors.adaptiveTextSecondary(context),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Bar budget token AI, dipakai saat telemetri server belum tersedia.
+class _TokenBudgetBar extends StatelessWidget {
+  const _TokenBudgetBar({required this.label, required this.progress});
+
+  final String label;
+  final double progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final textColor = Theme.of(context).textTheme.bodyMedium?.color;
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: textColor,
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            RollingNumber(
+              value: (progress * 100).round(),
+              suffix: '%',
+              rollOnFirstBuild: true,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w800,
+                color: textColor,
+              ),
+            ),
+          ],
         ),
-      ),
+        const SizedBox(height: 7),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(99),
+          child: SizedBox(
+            height: 8,
+            child: SpringBuilder(
+              from: 0,
+              value: progress.clamp(0.0, 1.0),
+              spring: MotionSprings.smooth,
+              builder: (context, t, _) => Stack(
+                fit: StackFit.expand,
+                children: [
+                  const ColoredBox(color: AppColors.primarySoft),
+                  FractionallySizedBox(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: t.clamp(0.0, 1.0),
+                    child: const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: AppColors.progressGradient,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
 
 /// 2x2 Quick Metric card with bouncy tap micro-interaction and animated circular gauge.
 class QuickMetricCard extends StatelessWidget {
-  const QuickMetricCard({super.key, required this.metric, required this.onTap});
+  const QuickMetricCard({
+    super.key,
+    required this.metric,
+    required this.onTap,
+    this.iconHeroTag,
+  });
 
   final QuickMetric metric;
   final VoidCallback onTap;
+
+  /// Bila diisi, ikon kartu menjadi shared element yang terbang ke halaman
+  /// tujuan.
+  final Object? iconHeroTag;
 
   (Color bg, Color fg, IconData icon) _toneConfig() {
     return switch (metric.tone) {
@@ -319,57 +545,13 @@ class QuickMetricCard extends StatelessWidget {
         borderRadius: 22,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
+            // Ikon di kiri, cincin di kanan: teks di bawahnya mendapat
+            // lebar kartu penuh sehingga tidak terpotong.
             Row(
               children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
-                  child: Icon(icon, size: 19, color: fg),
-                ),
+                _maybeHero(MetricIconBadge(icon: icon, color: fg, bg: bg)),
                 const Spacer(),
-                const Icon(
-                  Icons.north_east_rounded,
-                  size: 17,
-                  color: AppColors.textSecondary,
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        metric.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          fontSize: 12.2,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        metric.subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w800,
-                            ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 6),
                 _CircularRingGauge(
                   progress: metric.progressPercent / 100,
                   label: metric.ringLabel,
@@ -378,9 +560,47 @@ class QuickMetricCard extends StatelessWidget {
                 ),
               ],
             ),
+            const Spacer(),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                metric.title,
+                maxLines: 1,
+                softWrap: false,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  fontSize: 12.2,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.adaptiveTextSecondary(context),
+                ),
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              metric.subtitle,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontSize: 13.5,
+                height: 1.25,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
           ],
         ),
       ),
+    );
+  }
+}
+
+extension on QuickMetricCard {
+  Widget _maybeHero(Widget child) {
+    final tag = iconHeroTag;
+    if (tag == null) return child;
+    return SharedElement(
+      tag: tag,
+      flightShuttleBuilder: SharedElementShuttles.crossFade,
+      child: child,
     );
   }
 }
@@ -423,7 +643,7 @@ class _CircularRingGauge extends StatelessWidget {
           padding: const EdgeInsets.all(5),
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(
+            child: _RingLabel(
               label,
               style: TextStyle(
                 fontSize: 11,
@@ -434,6 +654,31 @@ class _CircularRingGauge extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Label cincin: angka (mis. `42%`, `7`) bergulung saat berubah, teks lain
+/// (mis. `ON`/`OFF`) berganti dengan gulungan teks.
+class _RingLabel extends StatelessWidget {
+  const _RingLabel(this.label, {required this.style});
+
+  static final _numeric = RegExp(r'^(\d+)(\D*)$');
+
+  final String label;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final match = _numeric.firstMatch(label);
+    if (match == null) {
+      return RollingText(label, style: style, alignment: Alignment.center);
+    }
+    return RollingNumber(
+      value: int.parse(match.group(1)!),
+      suffix: match.group(2)!,
+      rollOnFirstBuild: true,
+      style: style,
     );
   }
 }
@@ -494,131 +739,122 @@ class SessionContinueCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final metaStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
+      fontSize: 11.5,
+      color: AppColors.adaptiveTextSecondary(context),
+    );
+    final repoName = session.repoFullName.split('/').last;
+
     return BouncyTap(
       onTap: onTap,
       child: GlassCard(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
         borderRadius: 22,
         blur: false,
         child: Row(
           children: [
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xFFECE4FF), Color(0xFFD6E9FF)],
-                ),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(
-                    Icons.code_rounded,
-                    color: AppColors.primaryDark,
-                    size: 22,
-                  ),
-                  const SizedBox(height: 2),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      session.languageTag.split(' ').first,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.primaryDark,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
+                  Text(
+                    session.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontSize: 14.2,
+                      height: 1.3,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 4,
                     children: [
-                      Expanded(
-                        child: Text(
-                          session.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(
-                                fontSize: 14.2,
-                                fontWeight: FontWeight.w700,
-                              ),
+                      if (repoName.isNotEmpty)
+                        _MetaItem(
+                          icon: Icons.folder_outlined,
+                          label: repoName,
+                          style: metaStyle,
                         ),
+                      _MetaItem(
+                        icon: Icons.call_split_rounded,
+                        label: session.branch,
+                        style: metaStyle,
                       ),
-                      const SizedBox(width: 6),
-                      Icon(
-                        Icons.arrow_forward_rounded,
-                        size: 17,
-                        color: AppColors.adaptiveTextPrimary(context),
+                      if (session.summary.isNotEmpty)
+                        _MetaItem(
+                          icon: Icons.chat_bubble_outline_rounded,
+                          label: session.summary,
+                          style: metaStyle,
+                        ),
+                      _MetaItem(
+                        icon: Icons.schedule_rounded,
+                        label: session.updatedAtLabel,
+                        style: metaStyle,
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    '${session.branch} · ${session.changedFilesCount} diffs · ${session.updatedAtLabel}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(fontSize: 11.8),
-                  ),
-                  const SizedBox(height: 10),
-                  TweenAnimationBuilder<double>(
-                    tween: Tween(
-                      begin: 0,
-                      end: (session.progressPercent / 100).clamp(0.0, 1.0),
-                    ),
-                    duration: const Duration(milliseconds: 900),
-                    curve: Curves.easeOutCubic,
-                    builder: (context, val, _) {
-                      return Row(
-                        children: [
-                          Expanded(
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(99),
-                              child: Container(
-                                height: 6,
-                                color: AppColors.primarySoft,
-                                alignment: Alignment.centerLeft,
-                                child: FractionallySizedBox(
-                                  widthFactor: val,
-                                  child: Container(
-                                    decoration: BoxDecoration(
-                                      gradient: AppColors.progressGradient,
-                                      borderRadius: BorderRadius.circular(99),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Text(
-                            '${(val * 100).round()}%',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.adaptiveTextPrimary(context),
-                            ),
-                          ),
-                        ],
-                      );
-                    },
                   ),
                 ],
               ),
             ),
+            const SizedBox(width: 10),
+            const ChevronBadge(),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Lingkaran ikon 44dp yang dipakai bersama oleh kartu Quick Workspace dan
+/// Continue Coding agar ukuran dan posisinya selaras dengan cincin metrik.
+class MetricIconBadge extends StatelessWidget {
+  const MetricIconBadge({
+    super.key,
+    required this.icon,
+    required this.color,
+    required this.bg,
+  });
+
+  static const double size = 44;
+
+  final IconData icon;
+  final Color color;
+  final Color bg;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: AppColors.isDark(context) ? color.withValues(alpha: 0.18) : bg,
+        shape: BoxShape.circle,
+      ),
+      child: Icon(icon, size: 20, color: color),
+    );
+  }
+}
+
+/// Tombol panah bulat kecil di kanan kartu yang bisa diketuk.
+class ChevronBadge extends StatelessWidget {
+  const ChevronBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 32,
+      height: 32,
+      decoration: BoxDecoration(
+        color: AppColors.adaptiveChipSelectedBg(context),
+        shape: BoxShape.circle,
+      ),
+      child: const Icon(
+        Icons.arrow_forward_rounded,
+        size: 17,
+        color: AppColors.primary,
       ),
     );
   }

@@ -1,6 +1,7 @@
 import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../animation/reduced_motion.dart';
 import 'app_colors.dart';
 
 abstract final class AppTheme {
@@ -11,6 +12,8 @@ abstract final class AppTheme {
       useMaterial3: true,
       brightness: Brightness.light,
       fontFamily: fontFamily,
+      // Transisi halaman bawaan menjadi fade saja saat gerak dikurangi.
+      pageTransitionsTheme: MotionAwarePageTransitionsBuilder.theme(),
       scaffoldBackgroundColor: AppColors.meshBase,
       colorScheme: ColorScheme.fromSeed(
         seedColor: AppColors.primary,
@@ -72,6 +75,8 @@ abstract final class AppTheme {
       useMaterial3: true,
       brightness: Brightness.dark,
       fontFamily: fontFamily,
+      // Transisi halaman bawaan menjadi fade saja saat gerak dikurangi.
+      pageTransitionsTheme: MotionAwarePageTransitionsBuilder.theme(),
       scaffoldBackgroundColor: const Color(0xFF0D1021),
       colorScheme: ColorScheme.fromSeed(
         seedColor: primaryAccent,

@@ -491,8 +491,13 @@ class _WynnAiAvatarState extends ConsumerState<WynnAiAvatar>
               avatarSize: AvatarSize.lg,
               poseMode: widget.pose,
             );
+      // Shared element beranda ⇄ Agent Hub: lintasan melengkung, dan
+      // dimatikan saat gerak dikurangi (halaman cukup ber-fade).
       avatarVisual = Hero(
         tag: widget.heroTag!,
+        createRectTween: (begin, end) =>
+            MaterialRectArcTween(begin: begin, end: end),
+        transitionOnUserGestures: true,
         flightShuttleBuilder: (context, animation, direction, from, to) {
           if (effectiveRenderer is Render3dAvatarRenderer &&
               effectiveRenderer.isReady) {
@@ -513,6 +518,10 @@ class _WynnAiAvatarState extends ConsumerState<WynnAiAvatar>
             ),
           );
         },
+        child: avatarVisual,
+      );
+      avatarVisual = HeroMode(
+        enabled: !MediaQuery.disableAnimationsOf(context),
         child: avatarVisual,
       );
     }

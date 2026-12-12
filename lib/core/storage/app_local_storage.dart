@@ -36,6 +36,7 @@ abstract final class AppLocalStorage {
   static const String _kChatSnapshotKey = 'wynndiff_chat_snapshot_v1';
   static const String _kTokenUsageKey = 'wynndiff_token_usage_v1';
   static const String _kDarkModeKey = 'wynndiff_dark_mode_v1';
+  static const String _kReduceMotionKey = 'wynndiff_reduce_motion_v1';
   static const String _kPersonaMemoryKey = 'wynndiff_persona_memory_v1';
 
   static SharedPreferences? _prefs;
@@ -393,6 +394,16 @@ abstract final class AppLocalStorage {
     final prefs = _prefs;
     if (prefs == null) return;
     await prefs.setBool(_kDarkModeKey, isDark);
+  }
+
+  static bool loadReduceMotion() {
+    return _prefs?.getBool(_kReduceMotionKey) ?? false;
+  }
+
+  static Future<void> saveReduceMotion(bool reduce) async {
+    final prefs = _prefs;
+    if (prefs == null) return;
+    await prefs.setBool(_kReduceMotionKey, reduce);
   }
 
   static String loadPersonaMemory() {

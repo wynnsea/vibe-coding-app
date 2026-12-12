@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../animation/motion.dart';
+import '../animation/spring.dart';
 import '../theme/app_colors.dart';
 import 'wynn_orb.dart';
 
@@ -34,7 +36,8 @@ class _FadeSlideEntranceState extends State<FadeSlideEntrance>
   @override
   void initState() {
     super.initState();
-    final totalMs = widget.delay.inMilliseconds + widget.duration.inMilliseconds;
+    final totalMs =
+        widget.delay.inMilliseconds + widget.duration.inMilliseconds;
     final startFraction = totalMs == 0
         ? 0.0
         : (widget.delay.inMilliseconds / totalMs).clamp(0.0, 0.85);
@@ -92,7 +95,8 @@ class _FadeSlideEntranceState extends State<FadeSlideEntrance>
   }
 }
 
-/// Tactile press micro-interaction with optional Semantics button wrapper (T5.1).
+/// Tactile press micro-interaction (spring physics) with optional Semantics
+/// button wrapper (T5.1).
 class BouncyTap extends StatefulWidget {
   const BouncyTap({
     super.key,
@@ -116,7 +120,7 @@ class _BouncyTapState extends State<BouncyTap> {
 
   @override
   Widget build(BuildContext context) {
-    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final pressed = _pressed && !MediaQuery.disableAnimationsOf(context);
     return Semantics(
       button: widget.onTap != null,
       enabled: widget.onTap != null,
@@ -134,13 +138,15 @@ class _BouncyTapState extends State<BouncyTap> {
         child: GestureDetector(
           onTap: widget.onTap,
           behavior: HitTestBehavior.translucent,
-          child: AnimatedScale(
-            scale: (_pressed && !disableAnimations) ? widget.pressedScale : 1.0,
-            duration: disableAnimations
-                ? Duration.zero
-                : const Duration(milliseconds: 140),
-            curve: Curves.easeOutBack,
+          // Spring physics: turun cepat tanpa pantulan saat ditekan, lalu
+          // memantul kembali saat dilepas. Kecepatan dipertahankan sehingga
+          // ketukan cepat berulang tetap mulus (tidak patah).
+          child: SpringBuilder(
+            value: pressed ? widget.pressedScale : 1.0,
+            spring: pressed ? MotionSprings.press : MotionSprings.release,
             child: widget.child,
+            builder: (context, scale, child) =>
+                Transform.scale(scale: scale, child: child),
           ),
         ),
       ),
@@ -246,10 +252,7 @@ class _PulsingDotState extends State<PulsingDot>
 
 /// Animated 3-dot wave indicator while the AI agent streams an investigation.
 class TypingWaveDots extends StatefulWidget {
-  const TypingWaveDots({
-    super.key,
-    this.color = AppColors.primary,
-  });
+  const TypingWaveDots({super.key, this.color = AppColors.primary});
 
   final Color color;
 
@@ -512,19 +515,15 @@ class _LevitationOrbState extends State<LevitationOrb>
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: const Color(0xFF7CB8FF).withValues(
-                          alpha: ring2Alpha,
-                        ),
+                        color: const Color(0xFF7CB8FF)
+                            .withValues(alpha: ring2Alpha),
                         width: 1.2,
                       ),
                     ),
                   ),
                 ),
               ],
-              Transform.translate(
-                offset: Offset(0, floatY),
-                child: child,
-              ),
+              Transform.translate(offset: Offset(0, floatY), child: child),
             ],
           ),
         );
@@ -543,7 +542,8 @@ class EtherealPageRoute<T> extends PageRouteBuilder<T> {
             builder(context),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           if (MediaQuery.disableAnimationsOf(context)) {
-            return child;
+            // Reduced motion: tanpa geser/skala, cukup cross-fade singkat.
+            return FadeTransition(opacity: animation, child: child);
           }
           final curved = CurvedAnimation(
             parent: animation,

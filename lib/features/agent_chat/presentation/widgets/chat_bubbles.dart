@@ -6,7 +6,6 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/file_chip.dart';
 import '../../../../core/widgets/glass_surface.dart';
 import '../../../../core/widgets/motion_widgets.dart';
-import '../../../ai_avatar/presentation/widgets/wynn_chat_companion.dart';
 import '../../../git_diff/domain/entities/diff_entities.dart';
 import '../../domain/entities/agent_error.dart';
 import '../../domain/entities/chat_entities.dart';
@@ -196,7 +195,6 @@ class InvestigationMessageBubble extends StatelessWidget {
     required this.onToggleLike,
     required this.onOpenDiff,
     required this.onRetry,
-    this.isLatestAgentMessage = false,
   });
 
   final ChatMessage message;
@@ -205,7 +203,6 @@ class InvestigationMessageBubble extends StatelessWidget {
   final VoidCallback onToggleLike;
   final VoidCallback onOpenDiff;
   final VoidCallback onRetry;
-  final bool isLatestAgentMessage;
 
   @override
   Widget build(BuildContext context) {
@@ -225,174 +222,153 @@ class InvestigationMessageBubble extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    if (isLatestAgentMessage)
-                      Positioned(
-                        top: -78,
-                        left: 6,
-                        child: WynnBubblePeeker(
-                          isStreaming: message.isStreaming,
-                          isError: message.isError,
-                          isLiked: message.isLiked,
-                          hasFileChanges: message.fileChips.isNotEmpty,
-                        ),
-                      ),
-                    GlassCard(
-                      padding: const EdgeInsets.all(15),
-                      borderRadius: 24,
-                      blur: false,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (error != null ||
-                              (message.statusBadge != null &&
-                                  message.isStreaming)) ...[
-                            GestureDetector(
-                              onTap: canTapRetry ? onRetry : null,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 9,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: error != null
-                                      ? badgeBg
-                                      : AppColors.tintBlueBg,
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: error != null
-                                      ? Border.all(
-                                          color: badgeFg.withValues(
-                                            alpha: 0.35,
-                                          ),
-                                        )
-                                      : null,
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (error != null)
-                                      Padding(
-                                        padding: const EdgeInsets.only(
-                                          right: 5,
-                                        ),
-                                        child: Icon(
-                                          isLimit
-                                              ? Icons.hourglass_top_rounded
-                                              : Icons.error_outline_rounded,
-                                          size: 13,
-                                          color: badgeFg,
-                                        ),
-                                      )
-                                    else
-                                      const Padding(
-                                        padding: EdgeInsets.only(right: 6),
-                                        child: TypingWaveDots(
-                                          color: AppColors.tintBlueFg,
-                                        ),
-                                      ),
-                                    Flexible(
-                                      child: Text(
-                                        error?.badge ?? message.statusBadge!,
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                          color: error != null
-                                              ? badgeFg
-                                              : AppColors.tintBlueFg,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
+                GlassCard(
+                  padding: const EdgeInsets.all(15),
+                  borderRadius: 24,
+                  blur: false,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (error != null ||
+                          (message.statusBadge != null &&
+                              message.isStreaming)) ...[
+                        GestureDetector(
+                          onTap: canTapRetry ? onRetry : null,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 4,
                             ),
-                            const SizedBox(height: 8),
-                          ],
-                          if (error != null) ...[
-                            Text(
-                              error.title,
-                              style: Theme.of(context).textTheme.titleMedium
-                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            decoration: BoxDecoration(
+                              color: error != null
+                                  ? badgeBg
+                                  : AppColors.tintBlueBg,
+                              borderRadius: BorderRadius.circular(10),
+                              border: error != null
+                                  ? Border.all(
+                                      color: badgeFg.withValues(alpha: 0.35),
+                                    )
+                                  : null,
                             ),
-                            const SizedBox(height: 4),
-                          ],
-                          if (error != null)
-                            Text(
-                              error.text,
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                height: 1.45,
-                                color: AppColors.adaptiveTextSecondary(context),
-                              ),
-                            )
-                          else if (message.text.isNotEmpty)
-                            _RichAgentText(text: message.text),
-                          if (message.findings.isNotEmpty) ...[
-                            const SizedBox(height: 12),
-                            ...message.findings.map(
-                              (finding) => _FindingBlock(
-                                finding: finding,
-                                diffFilesByPath: diffFilesByPath,
-                                onFileTap: onFileTap,
-                              ),
-                            ),
-                          ],
-                          if (message.fileChips.isNotEmpty &&
-                              message.findings.isEmpty) ...[
-                            const SizedBox(height: 10),
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              children: message.fileChips.map((path) {
-                                final diff = diffFilesByPath[path];
-                                return CodeFileChip(
-                                  filePath: path,
-                                  additions: diff?.additions,
-                                  deletions: diff?.deletions,
-                                  compact: true,
-                                  onTap: () => onFileTap(path),
-                                );
-                              }).toList(),
-                            ),
-                          ],
-                          if (!message.isError &&
-                              !message.isStreaming &&
-                              message.statusBadge != null) ...[
-                            const SizedBox(height: 8),
-                            Row(
+                            child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(
-                                  Icons.auto_awesome_rounded,
-                                  size: 11,
-                                  color: AppColors.adaptiveTextSecondary(
-                                    context,
-                                  ).withValues(alpha: 0.78),
-                                ),
-                                const SizedBox(width: 4),
+                                if (error != null)
+                                  Padding(
+                                    padding: const EdgeInsets.only(right: 5),
+                                    child: Icon(
+                                      isLimit
+                                          ? Icons.hourglass_top_rounded
+                                          : Icons.error_outline_rounded,
+                                      size: 13,
+                                      color: badgeFg,
+                                    ),
+                                  )
+                                else
+                                  const Padding(
+                                    padding: EdgeInsets.only(right: 6),
+                                    child: TypingWaveDots(
+                                      color: AppColors.tintBlueFg,
+                                    ),
+                                  ),
                                 Flexible(
                                   child: Text(
-                                    message.statusBadge!,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                                    error?.badge ?? message.statusBadge!,
                                     style: TextStyle(
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.adaptiveTextSecondary(
-                                        context,
-                                      ).withValues(alpha: 0.82),
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: error != null
+                                          ? badgeFg
+                                          : AppColors.tintBlueFg,
                                     ),
                                   ),
                                 ),
                               ],
                             ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                      if (error != null) ...[
+                        Text(
+                          error.title,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 4),
+                      ],
+                      if (error != null)
+                        Text(
+                          error.text,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            height: 1.45,
+                            color: AppColors.adaptiveTextSecondary(context),
+                          ),
+                        )
+                      else if (message.text.isNotEmpty)
+                        _RichAgentText(text: message.text),
+                      if (message.findings.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        ...message.findings.map(
+                          (finding) => _FindingBlock(
+                            finding: finding,
+                            diffFilesByPath: diffFilesByPath,
+                            onFileTap: onFileTap,
+                          ),
+                        ),
+                      ],
+                      if (message.fileChips.isNotEmpty &&
+                          message.findings.isEmpty) ...[
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: message.fileChips.map((path) {
+                            final diff = diffFilesByPath[path];
+                            return CodeFileChip(
+                              filePath: path,
+                              additions: diff?.additions,
+                              deletions: diff?.deletions,
+                              compact: true,
+                              onTap: () => onFileTap(path),
+                            );
+                          }).toList(),
+                        ),
+                      ],
+                      if (!message.isError &&
+                          !message.isStreaming &&
+                          message.statusBadge != null) ...[
+                        const SizedBox(height: 8),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.auto_awesome_rounded,
+                              size: 11,
+                              color: AppColors.adaptiveTextSecondary(context)
+                                  .withValues(alpha: 0.78),
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                message.statusBadge!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.adaptiveTextSecondary(
+                                    context,
+                                  ).withValues(alpha: 0.82),
+                                ),
+                              ),
+                            ),
                           ],
-                        ],
-                      ),
-                    ),
-                  ],
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
                 // Subtle bottom utility row with >= 48px touch targets (T5.2)
                 Padding(

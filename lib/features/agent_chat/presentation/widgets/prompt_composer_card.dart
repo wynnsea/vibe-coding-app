@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/animation/animation.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/liquid_sheet.dart';
 import '../../../../core/widgets/motion_widgets.dart';
@@ -145,22 +146,39 @@ class _PromptComposerCardState extends ConsumerState<PromptComposerCard> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                if (modelBlock != null)
-                                  const Icon(
-                                    Icons.hourglass_top_rounded,
-                                    size: 13,
-                                    color: AppColors.tintAmberFg,
-                                  )
-                                else
-                                  const PulsingDot(size: 6.5),
+                                AnimatedSwitcher(
+                                  duration: Motion.fadeDuration(
+                                    context,
+                                    MotionDurations.medium,
+                                  ),
+                                  transitionBuilder: (child, animation) =>
+                                      ScaleTransition(
+                                        scale: Motion.isReduced(context)
+                                            ? const AlwaysStoppedAnimation(1)
+                                            : animation,
+                                        child: FadeTransition(
+                                          opacity: animation,
+                                          child: child,
+                                        ),
+                                      ),
+                                  child: modelBlock != null
+                                      ? const Icon(
+                                          Icons.hourglass_top_rounded,
+                                          key: ValueKey('blocked'),
+                                          size: 13,
+                                          color: AppColors.tintAmberFg,
+                                        )
+                                      : const PulsingDot(
+                                          key: ValueKey('live'),
+                                          size: 6.5,
+                                        ),
+                                ),
                                 const SizedBox(width: 4),
                                 Flexible(
-                                  child: Text(
+                                  child: RollingText(
                                     modelBlock != null
                                         ? '${chatState.selectedModel} · ${modelBlock.label}'
                                         : '${chatState.selectedModel} · ${chatState.mode.label}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,
@@ -185,16 +203,16 @@ class _PromptComposerCardState extends ConsumerState<PromptComposerCard> {
                         const SizedBox(width: 10),
                         GestureDetector(
                           onTap: () => showGitDiffBottomSheet(context),
-                          child: Text(
-                            diffSnapshot.hasChanges
-                                ? '${diffSnapshot.files.length} files · Diff'
-                                : 'Clean tree',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.primary,
-                            ),
-                          ),
+                          child: diffSnapshot.hasChanges
+                              ? RollingNumber(
+                                  value: diffSnapshot.files.length,
+                                  suffix: ' files · Diff',
+                                  style: _diffLinkStyle,
+                                )
+                              : const RollingText(
+                                  'Clean tree',
+                                  style: _diffLinkStyle,
+                                ),
                         ),
                       ],
                     ),
@@ -348,12 +366,20 @@ class _PromptComposerCardState extends ConsumerState<PromptComposerCard> {
                                             .read(agentChatProvider.notifier)
                                             .stopStreaming()
                                       : (canSend ? _handleSend : null),
-                                  child: AnimatedContainer(
-                                    duration: const Duration(milliseconds: 200),
-                                    width: 42,
-                                    height: 42,
+                                  // Morph: lingkaran "kirim" ⇄ kotak
+                                  // membulat "stop" dengan pegas, ikon
+                                  // berputar berganti.
+                                  child: ShapeMorphButton(
+                                    squared: chatState.isStreaming,
+                                    size: 42,
+                                    icon: chatState.isStreaming
+                                        ? Icons.stop_rounded
+                                        : Icons.send_rounded,
+                                    iconColor: chatState.isStreaming || canSend
+                                        ? Colors.white
+                                        : AppColors.textMuted,
+                                    iconSize: chatState.isStreaming ? 21 : 19,
                                     decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
                                       gradient: chatState.isStreaming
                                           ? const LinearGradient(
                                               colors: [
@@ -385,15 +411,6 @@ class _PromptComposerCardState extends ConsumerState<PromptComposerCard> {
                                             offset: const Offset(0, 5),
                                           ),
                                       ],
-                                    ),
-                                    child: Icon(
-                                      chatState.isStreaming
-                                          ? Icons.stop_rounded
-                                          : Icons.send_rounded,
-                                      color: chatState.isStreaming || canSend
-                                          ? Colors.white
-                                          : AppColors.textMuted,
-                                      size: chatState.isStreaming ? 21 : 19,
                                     ),
                                   ),
                                 ),
@@ -580,194 +597,221 @@ Future<void> showModeModelPickerSheet(BuildContext context) {
                   limits.freeTier!.until.isAfter(DateTime.now())
               ? limits.freeTier
               : null;
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Agent Mode & Model',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: gateway.isConfigured
-                          ? AppColors.tintGreenBg
-                          : AppColors.tintAmberBg,
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                    child: Text(
-                      gateway.isConfigured ? 'OpenRouter Live' : 'Mock Mode',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
-                        color: gateway.isConfigured
-                            ? AppColors.tintGreenFg
-                            : AppColors.tintAmberFg,
+          // Stagger: daftar model masuk bertahap saat sheet dibuka.
+          return StaggerScope(
+            interval: const Duration(milliseconds: 35),
+            itemDuration: const Duration(milliseconds: 360),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Agent Mode & Model',
+                        style: Theme.of(context).textTheme.titleLarge,
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'Pilih Agent',
-                style: Theme.of(context).textTheme.labelMedium,
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: kBuiltInAgents.map((agent) {
-                  final selected = state.selectedAgentId == agent.id;
-                  return ChoiceChip(
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    visualDensity: VisualDensity.compact,
-                    label: Text(
-                      agent.name,
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                    selected: selected,
-                    selectedColor: AppColors.primarySoft,
-                    onSelected: (_) =>
-                        ref.read(agentChatProvider.notifier).setAgent(agent),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                state.selectedAgent.tagline,
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(fontSize: 11.2),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'Execution Mode',
-                style: Theme.of(context).textTheme.labelMedium,
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: AgentMode.values.map((mode) {
-                  final selected = state.mode == mode;
-                  return ChoiceChip(
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    visualDensity: VisualDensity.compact,
-                    label: Text(
-                      '${mode.label} · ${mode.description}',
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                    selected: selected,
-                    selectedColor: AppColors.primarySoft,
-                    onSelected: (_) =>
-                        ref.read(agentChatProvider.notifier).setMode(mode),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'Model (AI Gateway)',
-                style: Theme.of(context).textTheme.labelMedium,
-              ),
-              const SizedBox(height: 4),
-              if (!limits.pruned(DateTime.now()).isEmpty)
-                _ModelLimitBanner(
-                  message: freeTierBlock != null
-                      ? 'Kuota model gratis lagi habis. Model FREE aktif lagi '
-                            '${formatResetPhrase(freeTierBlock.until)}.'
-                      : 'Beberapa model sedang kena limit dan dinonaktifkan '
-                            'sementara.',
-                  onReset: () =>
-                      ref.read(modelLimitsProvider.notifier).clearAll(),
-                ),
-              ...kOpenRouterModels.map((model) {
-                final selected =
-                    state.selectedModel == model.label ||
-                    state.selectedModel == model.id;
-                final block = limits.blockFor(model.id);
-                return ListTile(
-                  enabled: block == null,
-                  dense: true,
-                  visualDensity: const VisualDensity(vertical: -3),
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(
-                    block != null
-                        ? Icons.hourglass_top_rounded
-                        : selected
-                        ? Icons.radio_button_checked_rounded
-                        : Icons.radio_button_off_rounded,
-                    color: block != null
-                        ? AppColors.tintAmberFg
-                        : selected
-                        ? AppColors.primary
-                        : AppColors.textMuted,
-                  ),
-                  title: Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          model.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w600),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: gateway.isConfigured
+                            ? AppColors.tintGreenBg
+                            : AppColors.tintAmberBg,
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Text(
+                        gateway.isConfigured ? 'OpenRouter Live' : 'Mock Mode',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          color: gateway.isConfigured
+                              ? AppColors.tintGreenFg
+                              : AppColors.tintAmberFg,
                         ),
                       ),
-                      if (model.isFree) ...[
-                        const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 1.5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.tintGreenBg,
-                            borderRadius: BorderRadius.circular(99),
-                          ),
-                          child: const Text(
-                            'FREE',
-                            style: TextStyle(
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.tintGreenFg,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'Pilih Agent',
+                  style: Theme.of(context).textTheme.labelMedium,
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: kBuiltInAgents.map((agent) {
+                    final selected = state.selectedAgentId == agent.id;
+                    return ChoiceChip(
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
+                      label: Text(
+                        agent.name,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      selected: selected,
+                      selectedColor: AppColors.primarySoft,
+                      onSelected: (_) =>
+                          ref.read(agentChatProvider.notifier).setAgent(agent),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  state.selectedAgent.tagline,
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(fontSize: 11.2),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'Execution Mode',
+                  style: Theme.of(context).textTheme.labelMedium,
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: AgentMode.values.map((mode) {
+                    final selected = state.mode == mode;
+                    return ChoiceChip(
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
+                      label: Text(
+                        '${mode.label} · ${mode.description}',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      selected: selected,
+                      selectedColor: AppColors.primarySoft,
+                      onSelected: (_) =>
+                          ref.read(agentChatProvider.notifier).setMode(mode),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'Model (AI Gateway)',
+                  style: Theme.of(context).textTheme.labelMedium,
+                ),
+                const SizedBox(height: 4),
+                // Exit animation: banner menyusut & memudar saat limit dibuka
+                // ("Aktifkan lagi") atau kedaluwarsa, bukan hilang mendadak.
+                AnimatedVisibility(
+                  visible: !limits.pruned(DateTime.now()).isEmpty,
+                  axis: Axis.vertical,
+                  alignment: Alignment.topCenter,
+                  minScale: 0.92,
+                  child: _ModelLimitBanner(
+                    message: freeTierBlock != null
+                        ? 'Kuota model gratis lagi habis. Model FREE aktif lagi '
+                              '${formatResetPhrase(freeTierBlock.until)}.'
+                        : 'Beberapa model sedang kena limit dan dinonaktifkan '
+                              'sementara.',
+                    onReset: () =>
+                        ref.read(modelLimitsProvider.notifier).clearAll(),
+                  ),
+                ),
+                ...kOpenRouterModels.indexed.map((entry) {
+                  final (index, model) = entry;
+                  final selected =
+                      state.selectedModel == model.label ||
+                      state.selectedModel == model.id;
+                  final block = limits.blockFor(model.id);
+                  return StaggerItem(
+                    index: index,
+                    offset: const Offset(0, 12),
+                    child: ListTile(
+                      enabled: block == null,
+                      dense: true,
+                      visualDensity: const VisualDensity(vertical: -3),
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(
+                        block != null
+                            ? Icons.hourglass_top_rounded
+                            : selected
+                            ? Icons.radio_button_checked_rounded
+                            : Icons.radio_button_off_rounded,
+                        color: block != null
+                            ? AppColors.tintAmberFg
+                            : selected
+                            ? AppColors.primary
+                            : AppColors.textMuted,
+                      ),
+                      title: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              model.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
+                          if (model.isFree) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 1.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.tintGreenBg,
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: const Text(
+                                'FREE',
+                                style: TextStyle(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.tintGreenFg,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      subtitle: Text(
+                        block != null
+                            ? block.label
+                            : '${model.provider} · ${model.id}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: block != null ? FontWeight.w700 : null,
+                          color: block != null ? AppColors.tintAmberFg : null,
                         ),
-                      ],
-                    ],
-                  ),
-                  subtitle: Text(
-                    block != null
-                        ? block.label
-                        : '${model.provider} · ${model.id}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: block != null ? FontWeight.w700 : null,
-                      color: block != null ? AppColors.tintAmberFg : null,
+                      ),
+                      onTap: () {
+                        ref
+                            .read(agentChatProvider.notifier)
+                            .setModel(model.label);
+                        Navigator.of(sheetCtx).pop();
+                      },
                     ),
-                  ),
-                  onTap: () {
-                    ref.read(agentChatProvider.notifier).setModel(model.label);
-                    Navigator.of(sheetCtx).pop();
-                  },
-                );
-              }),
-            ],
+                  );
+                }),
+              ],
+            ),
           );
         },
       );
     },
   );
 }
+
+const TextStyle _diffLinkStyle = TextStyle(
+  fontSize: 12,
+  fontWeight: FontWeight.w800,
+  color: AppColors.primary,
+);
 
 /// If the selected model is rate limited, explains it in a snack bar (with a
 /// shortcut to the model picker when another model is still usable) and
