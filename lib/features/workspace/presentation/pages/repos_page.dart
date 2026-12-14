@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/network/wynn_bridge_client.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/git_graph_loader.dart';
 import '../../../../core/widgets/glass_surface.dart';
 import '../../../../core/widgets/motion_widgets.dart';
 import '../../../agent_chat/presentation/providers/agent_chat_provider.dart';
@@ -153,8 +154,10 @@ class _ReposPageState extends ConsumerState<ReposPage> {
 
     return SafeArea(
       bottom: false,
-      child: RefreshIndicator(
-        color: AppColors.primary,
+      child: GitGraphRefreshView(
+        mainBranch: status.branch,
+        topBranch: 'repos/sync',
+        bottomBranch: 'git/fetch',
         onRefresh: _loadRepos,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -267,8 +270,13 @@ class _ReposPageState extends ConsumerState<ReposPage> {
               const SizedBox(height: 14),
               if (_loading)
                 const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 36),
-                  child: Center(child: CircularProgressIndicator()),
+                  padding: EdgeInsets.symmetric(vertical: 20),
+                  child: GitGraphLoader(
+                    mainBranch: 'main',
+                    topBranch: 'repos/scan',
+                    bottomBranch: 'git/status',
+                    caption: 'Memuat daftar project...',
+                  ),
                 )
               else if (_error != null)
                 GlassCard(

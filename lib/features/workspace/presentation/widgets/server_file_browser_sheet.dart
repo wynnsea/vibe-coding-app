@@ -8,6 +8,7 @@ import '../../../../core/animation/animation.dart';
 import '../../../../core/network/wynn_bridge_client.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/git_graph_loader.dart';
 import '../../../../core/widgets/glass_surface.dart';
 import '../../../git_diff/presentation/providers/git_diff_provider.dart';
 import '../pages/server_file_editor_page.dart';
@@ -467,7 +468,17 @@ class _ServerFileBrowserSheetState
               const Divider(height: 1),
               Expanded(
                 child: _loading
-                    ? const Center(child: CircularProgressIndicator())
+                    ? const Center(
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 20),
+                          child: GitGraphLoader(
+                            mainBranch: 'main',
+                            topBranch: 'fs/read',
+                            bottomBranch: 'bridge/ls',
+                            caption: 'Memuat file server...',
+                          ),
+                        ),
+                      )
                     : _error != null
                     ? Center(
                         child: Padding(

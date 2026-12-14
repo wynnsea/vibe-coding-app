@@ -5,6 +5,7 @@ import '../../../../core/animation/animation.dart';
 import '../../../../core/network/wynn_bridge_client.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/git_graph_loader.dart';
 import '../../../../core/widgets/glass_surface.dart';
 import '../../../../core/widgets/motion_widgets.dart';
 import '../../../workspace/presentation/providers/workspace_provider.dart';
@@ -167,8 +168,10 @@ class _GitDiffPageState extends ConsumerState<GitDiffPage> {
 
     return SafeArea(
       bottom: false,
-      child: RefreshIndicator(
-        color: AppColors.primary,
+      child: GitGraphRefreshView(
+        mainBranch: snapshot.branch,
+        topBranch: 'feat/diff',
+        bottomBranch: 'git/log',
         onRefresh: () async {
           await ref.read(gitDiffProvider.notifier).refresh();
           if (isHistory) await _loadCommits();
@@ -341,9 +344,14 @@ class _GitDiffPageState extends ConsumerState<GitDiffPage> {
 
   Widget _buildHistory(BuildContext context) {
     if (_loadingCommits) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 48),
-        child: Center(child: CircularProgressIndicator()),
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 28),
+        child: GitGraphLoader(
+          mainBranch: ref.read(gitDiffProvider).snapshot.branch,
+          topBranch: 'git/log',
+          bottomBranch: 'git/commits',
+          caption: 'Memuat riwayat commit...',
+        ),
       );
     }
     if (_commitsError != null) {

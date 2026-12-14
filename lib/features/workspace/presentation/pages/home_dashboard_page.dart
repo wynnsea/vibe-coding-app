@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/animation/hero_tags.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/git_graph_loader.dart';
 import '../../../../core/widgets/glass_surface.dart';
 import '../../../../core/widgets/motion_widgets.dart';
 import '../../../agent_chat/domain/entities/token_usage_entities.dart';
@@ -121,8 +122,10 @@ class HomeDashboardPage extends ConsumerWidget {
 
     return SafeArea(
       bottom: false,
-      child: RefreshIndicator(
-        color: AppColors.primary,
+      child: GitGraphRefreshView(
+        mainBranch: status.branch,
+        topBranch: 'feat/agent',
+        bottomBranch: 'feat/diff',
         onRefresh: () async {
           await Future.wait([
             ref.read(workspaceOverviewProvider.notifier).refresh(),

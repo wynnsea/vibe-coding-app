@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/ethereal_background.dart';
+import '../../../../core/widgets/git_graph_loader.dart';
 import '../../../../core/widgets/glass_surface.dart';
 import '../../../ai_avatar/domain/avatar_mood.dart';
 import '../../../ai_avatar/presentation/widgets/wynn_ai_avatar.dart';
@@ -126,8 +127,16 @@ class _SplashPageState extends State<SplashPage>
                     Text(
                       'AI Remote Coding Agent',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: AppColors.textSecondary,
+                        color: AppColors.adaptiveTextSecondary(context),
                         fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    const SizedBox(
+                      width: 248,
+                      child: GitGraphLoader(
+                        height: 52,
+                        compact: true,
                       ),
                     ),
                   ],
